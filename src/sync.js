@@ -336,7 +336,9 @@ async function sync() {
         const cards = await pluggy.getCreditCards(itemId);
         for (const c of cards) upCard.run(c.id, c.name || "", c.brand || "", c.balance ?? null);
       } catch (err) {
-        notices.push("cartões: " + err.message);
+        if (!String(err.message || "").includes("403")) {
+          notices.push("cartões: " + err.message);
+        }
       }
     }
 

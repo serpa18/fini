@@ -115,7 +115,7 @@ module.exports = function registerCobrancas(app, db) {
   }
 
   function pagamentosRegistradosSet() {
-    const rows = db.prepare(`SELECT cliente_id, mes FROM cob_pagamentos`).all();
+    const rows = db.prepare(`SELECT cliente_id, mes FROM cob_pagamentos WHERE status = 'pago'`).all();
     return new Set(rows.map((r) => `${r.cliente_id}:${r.mes}`));
   }
 
@@ -552,9 +552,10 @@ module.exports = function registerCobrancas(app, db) {
     const totalPago = meses.reduce((s, x) => s + x.pago, 0);
 
     const now = mesAtualStr();
+    const anoAtual = new Date().getFullYear();
     const mesRef = /^\d{4}-\d{2}$/.test(mesRefQuery)
       ? mesRefQuery
-      : (now.startsWith(String(ano)) ? now : `${ano}-12`);
+      : (ano === anoAtual ? now : (ano > anoAtual ? `${ano}-01` : `${ano}-12`));
 
     const ativosNoMesRef = clientes.filter((c) => clienteAtivoNoMes(c, mesRef, ctx));
     const contratoMensal = ativosNoMesRef
@@ -564,16 +565,29 @@ module.exports = function registerCobrancas(app, db) {
     const extrasAno = db.prepare(`SELECT COALESCE(SUM(valor), 0) AS t FROM cob_extras WHERE mes LIKE ?`)
       .get(ano + "-%").t;
 
-    const anosPagos = db.prepare(`SELECT DISTINCT substr(mes, 1, 4) AS ano FROM cob_pagamentos`).all()
-      .map((r) => Number(r.ano)).filter(Number.isFinite);
+    const anoValido = (v) => {
+      const n = Number(v);
+      return Number.isInteger(n) && n >= 2000 && n <= 2100 ? n : null;
+    };
+
+    const anosPagos = db.prepare(`SELECT DISTINCT substr(mes, 1, 4) AS ano FROM cob_pagamentos WHERE status = 'pago'`).all()
+      .map((r) => anoValido(r.ano)).filter(Boolean);
     const anosValores = db.prepare(`SELECT DISTINCT substr(mes, 1, 4) AS ano FROM cob_valores`).all()
-      .map((r) => Number(r.ano)).filter(Number.isFinite);
+      .map((r) => anoValido(r.ano)).filter(Boolean);
     const anosExtras = db.prepare(`SELECT DISTINCT substr(mes, 1, 4) AS ano FROM cob_extras`).all()
-      .map((r) => Number(r.ano)).filter(Number.isFinite);
-    const anosInicio = clientes.map((c) => Number((mesInicioEfetivo(c) || "").slice(0, 4))).filter(Number.isFinite);
-    const anosFim = clientes.map((c) => Number((mesFimEfetivo(c) || "").slice(0, 4))).filter(Number.isFinite);
-    const anos = [...new Set([new Date().getFullYear(), ...anosPagos, ...anosValores, ...anosExtras, ...anosInicio, ...anosFim])]
-      .sort((a, b) => b - a);
+      .map((r) => anoValido(r.ano)).filter(Boolean);
+    const anosInicio = clientes.map((c) => anoValido((mesInicioEfetivo(c) || "").slice(0, 4))).filter(Boolean);
+    const anosFim = clientes.map((c) => anoValido((mesFimEfetivo(c) || "").slice(0, 4))).filter(Boolean);
+    const anos = [...new Set([
+      anoAtual,
+      anoAtual + 1,
+      anoValido(ano),
+      ...anosPagos,
+      ...anosValores,
+      ...anosExtras,
+      ...anosInicio,
+      ...anosFim,
+    ].filter(Boolean))].sort((a, b) => b - a);
 
     return {
       ano,

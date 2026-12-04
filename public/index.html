@@ -872,6 +872,58 @@
     border: 1px solid rgba(255,255,255,.08); font-size: 12px;
   }
 
+  /* ===== Polimento visual mantendo fundo neutro sólido ===== */
+  .card .value, .painel.mini .value, td, .cat-valor, .inv-patrimonio .valor, .cob-prog-valores {
+    font-variant-numeric: tabular-nums;
+  }
+  .sidebar .nav-item { position: relative; }
+  .sidebar .nav-item.ativo::before {
+    content: ""; position: absolute; left: -2px; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 999px; background: #697af7;
+  }
+  .card .label, .painel.mini .label { color: #a7b0c4; font-weight: 600; letter-spacing: .01em; }
+  .card .sub, .painel.mini .sub { color: #838ca1; }
+  .card, .painel, .inv-card, .inv-dist, .inv-inst, .inv-header, .modal,
+  .status-card, .perfil, .aviso, .inv-footer, .inv-sim-resultado {
+    border-color: rgba(255,255,255,.09) !important;
+  }
+  .cob-nav-mes {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: #151820; border: 1px solid rgba(255,255,255,.09);
+    border-radius: 12px; padding: 3px 4px;
+  }
+  .cob-nav-mes .filtro-mes {
+    background: transparent !important; border: 0 !important;
+    padding: 4px 6px; border-radius: 8px; box-shadow: none !important;
+  }
+  .cob-nav-mes .btn-cob-seta {
+    background: #1d212c; border: 1px solid rgba(255,255,255,.08);
+    color: var(--texto2); border-radius: 8px; width: 30px; height: 30px;
+    padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 16px; line-height: 1; box-shadow: none;
+  }
+  .cob-nav-mes .btn-cob-seta:hover { background: #262c3b; color: #fff; box-shadow: none; }
+  .cob-prog-box {
+    background: #13161e; border: 1px solid rgba(255,255,255,.07);
+    border-radius: 12px; padding: 11px 14px; margin: 12px 0 14px;
+  }
+  .cob-prog-topo {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    flex-wrap: wrap; font-size: 12.5px; color: var(--texto2); margin-bottom: 8px;
+  }
+  .cob-prog-topo strong { color: #eef1f7; }
+  .cob-prog-barra {
+    height: 7px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden;
+  }
+  .cob-prog-barra > div {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #34d399, #22d3ee);
+    transition: width .35s ease;
+  }
+  .cob-badge.pago { background: rgba(52,211,153,.14); color: #6ee7b7; border-color: rgba(52,211,153,.32); }
+  .cob-badge.pendente { background: rgba(251,191,36,.13); color: #fcd34d; border-color: rgba(251,191,36,.28); }
+  .cob-badge.atrasado { background: rgba(251,113,133,.14); color: #fda4af; border-color: rgba(251,113,133,.32); }
+
   /* Entrada suave das seções */
   .secao.ativa { animation: secaoIn .35s cubic-bezier(.2,.8,.2,1); }
   @keyframes secaoIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -1248,10 +1300,14 @@
           <label for="cobAnoSel">Ano</label>
           <select id="cobAnoSel"></select>
         </div>
-        <div class="filtro-mes">
-          <span class="filtro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></span>
-          <label for="cobMesSel">Mês</label>
-          <select id="cobMesSel"></select>
+        <div class="cob-nav-mes">
+          <button type="button" class="btn-cob-seta" id="btnCobMesAnt" title="Mês anterior" aria-label="Mês anterior">‹</button>
+          <div class="filtro-mes">
+            <span class="filtro-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></span>
+            <label for="cobMesSel">Mês</label>
+            <select id="cobMesSel"></select>
+          </div>
+          <button type="button" class="btn-cob-seta" id="btnCobMesProx" title="Próximo mês" aria-label="Próximo mês">›</button>
         </div>
         <button id="btnNovoCliente">+ Novo cliente</button>
       </div>
@@ -1264,6 +1320,7 @@
       <div class="painel">
         <div class="painel-topo"><h2>Clientes</h2></div>
         <div class="desc" id="cobDesc">Status de pagamento do mês</div>
+        <div id="cobProgressoMes"></div>
         <div class="tabs" id="cobFiltroTabs">
           <div class="tab ativo" data-cob-filtro="todos">Todos</div>
           <div class="tab" data-cob-filtro="pago">Pagos</div>
@@ -1657,6 +1714,7 @@ const IC = {
   "Educação": P.cap,
   "Compras": P.bag,
   "Serviços": P.wrench,
+  "Proventos": P.coins,
   "Transferências": P.swap,
   "Outros": P.dots,
 };
@@ -1799,6 +1857,8 @@ document.querySelectorAll(".nav-item").forEach((el) => {
     if (alvo === "investimentos") {
       if (typeof invSubAba !== "undefined" && invSubAba === "operacoes") {
         carregarCarteiraOperacoes();
+      } else if (typeof invSubAba !== "undefined" && invSubAba === "proventos") {
+        carregarProventos();
       } else {
         renderGraficoDist();
         renderGraficoPatrimonio();
@@ -1952,7 +2012,7 @@ async function carregarVisao() {
 
     const anoAtual = new Date().getFullYear();
 
-    const [monthlyAno, melhores, saldoRes, invRes, invInst, wealthHist, perfil] = await Promise.all([
+    let [monthlyAno, melhores, saldoRes, invRes, invInst, wealthHist, perfil] = await Promise.all([
       fetch(`/api/monthly?ano=${anoAtual}`).then(r => r.json()),
       fetch("/api/melhores").then(r => r.json()),
       fetch("/api/saldo").then(r => r.json()),
@@ -1961,6 +2021,10 @@ async function carregarVisao() {
       fetch("/api/wealth").then(r => r.json()).catch(() => null),
       fetch("/api/perfil").then(r => r.json()).catch(() => null),
     ]);
+
+    if (!Array.isArray(monthlyAno) || !monthlyAno.length) {
+      monthlyAno = await fetch("/api/monthly").then(r => r.json()).catch(() => []);
+    }
 
     // Perfil (nome + avatar por instância)
     if (perfil && perfil.nome) {
@@ -2001,7 +2065,7 @@ async function carregarVisao() {
     await carregarCardsMes(saldoRes, invRes);
 
     if (monthlyAno.length) {
-      await carregarCategorias(monthlyAno[0].mes);
+      await carregarCategorias(mesSelecionado || monthlyAno[0].mes);
     }
 
     // Transações: carrega uma vez e filtra no cliente (busca + período)
@@ -3325,27 +3389,29 @@ function mesAtualIso() {
 
 async function carregarCobrancas() {
   try {
-    const queryMes = cobMes && cobMes.startsWith(String(cobAno)) ? `&mes=${cobMes}` : "";
-    const resumo = await fetch(`/api/cobrancas/resumo?ano=${cobAno}${queryMes}`).then(r => r.json());
+    const anoAtual = new Date().getFullYear();
+    if (!cobMes || !cobMes.startsWith(String(cobAno))) {
+      if (cobAno === anoAtual) cobMes = mesAtualIso();
+      else if (cobAno > anoAtual) cobMes = `${cobAno}-01`;
+      else cobMes = `${cobAno}-12`;
+    }
+
+    let resumo = await fetch(`/api/cobrancas/resumo?ano=${cobAno}&mes=${cobMes}`).then(r => r.json());
+    cobAnos = (resumo.anos && resumo.anos.length) ? resumo.anos : [anoAtual, anoAtual + 1];
+    if (!cobAnos.includes(cobAno)) {
+      cobAno = cobAnos[0];
+      cobMes = cobAno === anoAtual ? mesAtualIso() : (cobAno > anoAtual ? `${cobAno}-01` : `${cobAno}-12`);
+      resumo = await fetch(`/api/cobrancas/resumo?ano=${cobAno}&mes=${cobMes}`).then(r => r.json());
+    }
     cobResumo = resumo;
-    cobAnos = (resumo.anos && resumo.anos.length) ? resumo.anos : [new Date().getFullYear()];
-    if (!cobAnos.includes(cobAno)) cobAno = cobAnos[0];
 
     document.getElementById("cobAnoSel").innerHTML =
       cobAnos.map(a => `<option value="${a}" ${a === cobAno ? "selected" : ""}>${a}</option>`).join("");
 
     // Sempre exibe todos os 12 meses do ano selecionado para permitir consultar/lançar em qualquer mês
     const todosMesesAno = resumo.meses.map(m => m.mes);
-    if (!cobMes || !cobMes.startsWith(String(cobAno))) {
-      const mesAtualStr = mesAtualIso();
-      const mesesComDados = resumo.meses.filter(m => m.esperado > 0 || m.pago > 0).map(m => m.mes);
-      if (todosMesesAno.includes(mesAtualStr)) {
-        cobMes = mesAtualStr;
-      } else if (mesesComDados.length) {
-        cobMes = mesesComDados[mesesComDados.length - 1];
-      } else {
-        cobMes = cobAno + "-01";
-      }
+    if (!cobMes || !todosMesesAno.includes(cobMes)) {
+      cobMes = cobAno === anoAtual ? mesAtualIso() : `${cobAno}-01`;
     }
     document.getElementById("cobMesSel").innerHTML =
       todosMesesAno.map(m => `<option value="${m}" ${m === cobMes ? "selected" : ""}>${mesNome(m)}</option>`).join("");
@@ -3430,6 +3496,26 @@ async function carregarCobTabela() {
     const k = t.dataset.cobFiltro;
     t.textContent = NOMES_FILTRO[k] + " (" + (contagem[k] || 0) + ")";
   });
+
+  // Barra de progresso mensal de cobranças
+  const progEl = document.getElementById("cobProgressoMes");
+  if (progEl) {
+    const esperadoMes = todos.reduce((s, x) => s + (Number(x.valor_total) || 0), 0);
+    const pagoMes = todos.filter(x => x.status === "pago").reduce((s, x) => s + (Number(x.valor_total) || 0), 0);
+    const pctMes = esperadoMes > 0 ? Math.min(100, Math.round((pagoMes / esperadoMes) * 100)) : 0;
+    if (todos.length) {
+      progEl.innerHTML = `
+        <div class="cob-prog-box">
+          <div class="cob-prog-topo">
+            <span>Recebido em <strong>${mesNome(cobMes)}</strong>: <strong class="positivo">${fmt(pagoMes)}</strong> de <strong class="cob-prog-valores">${fmt(esperadoMes)}</strong></span>
+            <span><strong>${pctMes}%</strong> concluído (${contagem.pago || 0}/${todos.length} pago${contagem.pago === 1 ? "" : "s"})</span>
+          </div>
+          <div class="cob-prog-barra"><div style="width:${pctMes}%"></div></div>
+        </div>`;
+    } else {
+      progEl.innerHTML = "";
+    }
+  }
 
   const area = document.getElementById("cobTabela");
   if (!todos.length) {
@@ -3724,7 +3810,8 @@ document.getElementById("cobSalvar").addEventListener("click", async () => {
     observacoes: obs,
   };
 
-  if (cobEditandoId) {
+  const editando = Boolean(cobEditandoId);
+  if (editando) {
     await fetch(`/api/cobrancas/clientes/${cobEditandoId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -3738,7 +3825,7 @@ document.getElementById("cobSalvar").addEventListener("click", async () => {
     });
   }
   document.getElementById("modalCobCliente").classList.remove("aberto");
-  if (mes_inicio && /^\d{4}-\d{2}$/.test(mes_inicio)) {
+  if (!editando && mes_inicio && /^\d{4}-\d{2}$/.test(mes_inicio)) {
     cobAno = Number(mes_inicio.slice(0, 4));
     cobMes = mes_inicio;
   }
@@ -3767,9 +3854,20 @@ document.getElementById("cobValorSalvar").addEventListener("click", async () => 
 });
 
 // Seletores de ano/mês da aba Cobranças
+function navegarCobMes(delta) {
+  const atual = cobMes || mesAtualIso();
+  const [a, m] = atual.split("-").map(Number);
+  if (!a || !m) return;
+  const d = new Date(a, m - 1 + delta, 1);
+  cobAno = d.getFullYear();
+  cobMes = cobAno + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  carregarCobrancas();
+}
+document.getElementById("btnCobMesAnt").addEventListener("click", () => navegarCobMes(-1));
+document.getElementById("btnCobMesProx").addEventListener("click", () => navegarCobMes(1));
 document.getElementById("cobAnoSel").addEventListener("change", (e) => {
   cobAno = Number(e.target.value);
-  cobMes = null; // força recalcular o mês padrão do novo ano
+  cobMes = null; // força recalcular o mês padrão do novo ano (Jan para futuros, atual para corrente)
   carregarCobrancas();
 });
 document.getElementById("cobMesSel").addEventListener("change", (e) => {
