@@ -212,17 +212,23 @@ function aplicarCorrecaoHistoricaCategorias() {
 
     const upd = db.prepare("UPDATE transactions SET category = 'Transferências' WHERE id = ?");
     let corrigidos = 0;
-    for (const r of rows) {
-      if (r.category === "Transferências") continue;
-      const fakeTx = { id: r.id, description: r.description, merchant: { name: r.merchant } };
-      const fakeAcc = { type: r.acc_type, subtype: r.acc_subtype };
-      if (isFaturaPayment(fakeTx, fakeAcc)) {
-        upd.run(r.id);
-        corrigidos++;
+    db.exec("BEGIN");
+    try {
+      for (const r of rows) {
+        if (r.category === "Transferências") continue;
+        const fakeTx = { id: r.id, description: r.description, merchant: { name: r.merchant } };
+        const fakeAcc = { type: r.acc_type, subtype: r.acc_subtype };
+        if (isFaturaPayment(fakeTx, fakeAcc)) {
+          upd.run(r.id);
+          corrigidos++;
+        }
       }
+      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('fix_transfer_cats_v2', ?)").run(new Date().toISOString());
+      db.exec("COMMIT");
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (_) {}
+      throw err;
     }
-
-    db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('fix_transfer_cats_v2', ?)").run(new Date().toISOString());
     if (corrigidos > 0) console.log(`Migração de categorias: ${corrigidos} transações internas marcadas como Transferências`);
     return corrigidos;
   } catch (e) {
@@ -282,28 +288,35 @@ async function sync() {
           const dateTo = `${anoAtual}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
 
           const txs = await pluggy.getTransactions(a.id, { dateFrom, dateTo });
-          for (const t of txs) {
-            let amount = t.amount ?? 0;
-            // Compras de cartão chegam com amount positivo; o campo type indica
-            // a direção real (DEBIT = dinheiro saiu). Normaliza o sinal.
-            if (t.type === "CREDIT") amount = Math.abs(amount);
-            else if (t.type === "DEBIT") amount = -Math.abs(amount);
+          db.exec("BEGIN");
+          try {
+            for (const t of txs) {
+              let amount = t.amount ?? 0;
+              // Compras de cartão chegam com amount positivo; o campo type indica
+              // a direção real (DEBIT = dinheiro saiu). Normaliza o sinal.
+              if (t.type === "CREDIT") amount = Math.abs(amount);
+              else if (t.type === "DEBIT") amount = -Math.abs(amount);
 
-            const resolved = resolveCategoryWithMeta(t, a, rulesCtx);
-            upTx.run(
-              t.id,
-              a.id,
-              t.date,
-              amount,
-              t.description || "",
-              resolved.category,
-              t.merchant?.name || null,
-              t.installmentNumber ?? null,
-              t.totalInstallments ?? null,
-              t.status || null,
-              resolved.manual
-            );
-            txCount++;
+              const resolved = resolveCategoryWithMeta(t, a, rulesCtx);
+              upTx.run(
+                t.id,
+                a.id,
+                t.date,
+                amount,
+                t.description || "",
+                resolved.category,
+                t.merchant?.name || null,
+                t.installmentNumber ?? null,
+                t.totalInstallments ?? null,
+                t.status || null,
+                resolved.manual
+              );
+              txCount++;
+            }
+            db.exec("COMMIT");
+          } catch (txErr) {
+            try { db.exec("ROLLBACK"); } catch (_) {}
+            throw txErr;
           }
         } catch (err) {
           notices.push("transações da conta " + a.id + ": " + err.message);

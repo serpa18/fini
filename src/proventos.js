@@ -135,28 +135,35 @@ function registerProventos(app, db, carteiraHelpers = {}) {
     `);
 
     let inseridos = 0;
-    for (const tx of txs) {
-      if (ignorados.has(tx.id)) continue;
-      const parsed = extrairProventoDeTransacao(tx, knownTickers);
-      if (!parsed) continue;
-      const dataPag = String(tx.date || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
-      const mesAno = dataPag.slice(0, 7);
-      const valor = Number(tx.amount) || 0;
-      const vpc = parsed.cotas_base ? Number((valor / parsed.cotas_base).toFixed(6)) : null;
+    db.exec("BEGIN");
+    try {
+      for (const tx of txs) {
+        if (ignorados.has(tx.id)) continue;
+        const parsed = extrairProventoDeTransacao(tx, knownTickers);
+        if (!parsed) continue;
+        const dataPag = String(tx.date || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
+        const mesAno = dataPag.slice(0, 7);
+        const valor = Number(tx.amount) || 0;
+        const vpc = parsed.cotas_base ? Number((valor / parsed.cotas_base).toFixed(6)) : null;
 
-      const r = ins.run(
-        tx.id,
-        parsed.ativo,
-        parsed.classe,
-        parsed.tipo,
-        valor,
-        parsed.cotas_base,
-        vpc,
-        dataPag,
-        mesAno,
-        tx.description || null
-      );
-      if (r.changes > 0) inseridos++;
+        const r = ins.run(
+          tx.id,
+          parsed.ativo,
+          parsed.classe,
+          parsed.tipo,
+          valor,
+          parsed.cotas_base,
+          vpc,
+          dataPag,
+          mesAno,
+          tx.description || null
+        );
+        if (r.changes > 0) inseridos++;
+      }
+      db.exec("COMMIT");
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (_) {}
+      throw err;
     }
     return inseridos;
   }
