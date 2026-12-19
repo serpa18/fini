@@ -68,8 +68,10 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     const localDir = (process.env.BACKUP_DIR_LOCAL || defaultLocal).trim();
     const cloudDirEnv = (process.env.BACKUP_DIR_CLOUD || "").trim();
     const cloudDir = cloudDirEnv || (fs.existsSync(defaultCloudPath) ? defaultCloudPath : "");
+    const cloudWebhookUrl = (process.env.BACKUP_CLOUD_WEBHOOK_URL || "").trim();
+    const cloudWebhookToken = (process.env.BACKUP_CLOUD_WEBHOOK_TOKEN || "").trim();
     const keep = Math.max(1, parseInt(process.env.BACKUP_KEEP || "15", 10) || 15);
-    return { localDir, cloudDir, keep };
+    return { localDir, cloudDir, cloudWebhookUrl, cloudWebhookToken, keep };
   }
 
   function gerarSnapshotTemporario() {
@@ -122,13 +124,68 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     }
   }
 
-  function executarBackup(origem = "manual") {
-    const { localDir, cloudDir, keep } = getEnvConfig();
+  async function salvarEmWebhook(tmpPath, fname, webhookUrl, webhookToken, keep) {
+    try {
+      const buf = fs.readFileSync(tmpPath);
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: webhookToken,
+          filename: fname,
+          keep,
+          dataBase64: buf.toString("base64"),
+        }),
+        redirect: "follow",
+        signal: AbortSignal.timeout(30000),
+      });
+      const text = await res.text();
+      let data = {};
+      try { data = JSON.parse(text); } catch { /* resposta não JSON */ }
+      if (!res.ok || data.ok === false) {
+        return {
+          label: "Google Drive",
+          mode: "webhook",
+          configured: true,
+          ok: false,
+          dir: "Google Drive (Webhook)",
+          error: data.error || `HTTP ${res.status}`,
+        };
+      }
+      return {
+        label: "Google Drive",
+        mode: "webhook",
+        configured: true,
+        ok: true,
+        dir: data.folderName ? `Google Drive (${data.folderName})` : "Google Drive (Webhook)",
+        file: fname,
+        fileId: data.fileId || null,
+        sizeBytes: buf.length,
+        filesCount: data.filesCount ?? null,
+        lastAt: new Date().toISOString(),
+        error: null,
+      };
+    } catch (err) {
+      return {
+        label: "Google Drive",
+        mode: "webhook",
+        configured: true,
+        ok: false,
+        dir: "Google Drive (Webhook)",
+        error: err.message,
+      };
+    }
+  }
+
+  async function executarBackup(origem = "manual") {
+    const { localDir, cloudDir, cloudWebhookUrl, cloudWebhookToken, keep } = getEnvConfig();
     let tmp = null;
     try {
       tmp = gerarSnapshotTemporario();
       const localRes = salvarEmDestino(tmp.tmpPath, tmp.fname, localDir, keep, "HD Local");
-      const cloudRes = salvarEmDestino(tmp.tmpPath, tmp.fname, cloudDir, keep, "Google Drive");
+      const cloudRes = cloudWebhookUrl
+        ? await salvarEmWebhook(tmp.tmpPath, tmp.fname, cloudWebhookUrl, cloudWebhookToken, keep)
+        : salvarEmDestino(tmp.tmpPath, tmp.fname, cloudDir, keep, "Google Drive");
 
       const status = {
         origem,
@@ -149,11 +206,11 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     }
   }
 
-  function executarBackupAutomatico() {
+  async function executarBackupAutomatico() {
     try {
       const ultimaData = db.prepare("SELECT value FROM meta WHERE key = 'backup_last_date'").get()?.value;
       if (ultimaData === hojeISO()) return null;
-      const res = executarBackup("automatico");
+      const res = await executarBackup("automatico");
       console.log(`Backup automático executado: Local=${res.local.ok ? "OK" : res.local.error} | Google Drive=${res.cloud.ok ? "OK" : res.cloud.error}`);
       return res;
     } catch (err) {
@@ -164,7 +221,7 @@ module.exports = function registerBackup(app, db, helpers = {}) {
 
   // GET /api/backup/status -> configuração dos 2 ambientes + histórico recente
   app.get("/api/backup/status", async () => {
-    const { localDir, cloudDir, keep } = getEnvConfig();
+    const { localDir, cloudDir, cloudWebhookUrl, keep } = getEnvConfig();
     let lastStatus = null;
     try {
       const raw = db.prepare("SELECT value FROM meta WHERE key = 'backup_last_status'").get()?.value;
@@ -172,7 +229,7 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     } catch { /* ignorar JSON inválido */ }
 
     const inspecionarDir = (dir) => {
-      if (!dir) return { configured: false, writable: false, dir: null, files: [] };
+      if (!dir) return { configured: false, writable: false, mode: "folder", dir: null, files: [] };
       let writable = false;
       try {
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -182,22 +239,40 @@ module.exports = function registerBackup(app, db, helpers = {}) {
       return {
         configured: true,
         writable,
+        mode: "folder",
         dir,
         files: listarArquivosBackup(dir).slice(0, 10),
       };
     };
 
+    const cloudInfo = cloudWebhookUrl
+      ? {
+          configured: true,
+          writable: true,
+          mode: "webhook",
+          dir: (lastStatus && lastStatus.cloud && lastStatus.cloud.dir) || "Google Drive (Webhook)",
+          files: lastStatus && lastStatus.cloud && lastStatus.cloud.file
+            ? [{
+                name: lastStatus.cloud.file,
+                sizeBytes: lastStatus.cloud.sizeBytes || 0,
+                mtimeIso: lastStatus.cloud.lastAt || lastStatus.executedAt,
+              }]
+            : [],
+          filesCount: lastStatus && lastStatus.cloud ? lastStatus.cloud.filesCount : null,
+        }
+      : inspecionarDir(cloudDir);
+
     return {
       keep,
       local: inspecionarDir(localDir),
-      cloud: inspecionarDir(cloudDir),
+      cloud: cloudInfo,
       lastStatus,
     };
   });
 
   // POST /api/backup/run -> dispara backup imediato nos 2 ambientes
   app.post("/api/backup/run", async () => {
-    const res = executarBackup("manual");
+    const res = await executarBackup("manual");
     return res;
   });
 

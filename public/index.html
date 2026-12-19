@@ -2,10 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fini">
 <title>Fini</title>
+<link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -558,10 +564,10 @@
     .rosca-wrap { flex-direction: column; align-items: center; }
     .rosca-box { width: 160px; height: 160px; }
 
-    #tabelaRecentes, #tabelaTodas, #tabelaParcelas, #cobTabela {
+    #tabelaRecentes, #tabelaTodas, #cobTabela {
       overflow-x: auto; -webkit-overflow-scrolling: touch;
     }
-    #tabelaRecentes table, #tabelaTodas table, #tabelaParcelas table, #cobTabela table { min-width: 560px; }
+    #tabelaRecentes table, #tabelaTodas table, #cobTabela table { min-width: 560px; }
 
     .tx-toolbar { flex-direction: column; align-items: stretch; }
     .tx-periodo { width: 100%; }
@@ -1078,6 +1084,9 @@
     .conteudo { padding: 14px 14px calc(86px + env(safe-area-inset-bottom)) !important; }
     :root { --raio: 16px; }
   }
+  @media (display-mode: standalone) {
+    .sidebar { padding-top: calc(10px + env(safe-area-inset-top)) !important; }
+  }
 </style>
 </head>
 <body class="auth-locked">
@@ -1271,11 +1280,6 @@
     <!-- ===== FATURAS ===== -->
     <section class="secao" id="faturas">
       <div class="cards" id="faturasCards"></div>
-      <div class="painel">
-        <div class="painel-topo"><h2>Compras parceladas ativas</h2></div>
-        <div class="desc">Parcelas em aberto nos seus cartões</div>
-        <div id="tabelaParcelas"></div>
-      </div>
     </section>
 
     <!-- ===== INVESTIMENTOS ===== -->
@@ -1376,7 +1380,7 @@
           <div class="painel-topo">
             <div>
               <h2>Histórico de Operações (Compras &amp; Vendas)</h2>
-              <div class="desc" style="margin-bottom:0" id="invHistSub">Todos os lançamentos sincronizados da sua planilha com evolução do Preço Médio</div>
+              <div class="desc" style="margin-bottom:0" id="invHistSub">Todos os lançamentos de compras e vendas com evolução do Preço Médio</div>
             </div>
             <button class="btn-mini" id="btnNovaOpHist">+ Lançar compra/venda</button>
           </div>
@@ -2093,27 +2097,6 @@ function montarTabela(tx, filtro) {
   </table>`;
 }
 
-function montarTabelaParcelas(parcs) {
-  if (!parcs.length) return `<div class="vazio">Nenhuma compra parcelada em aberto.</div>`;
-  return `<table>
-    <thead><tr><th>Data</th><th>Descrição</th><th>Parcela</th><th style="text-align:right">Valor</th></tr></thead>
-    <tbody>
-      ${parcs.map(p => {
-        const parcela = p.total_installments > 1
-          ? `Parcela ${p.installment_number || "?"} de ${p.total_installments}`
-          : "À vista";
-        const status = (p.status || "") === "PENDING" ? "• Pendente" : "";
-        return `<tr>
-          <td style="color:var(--texto2);white-space:nowrap">${fmtData(p.date)}</td>
-          <td><div class="cat-nome">${escHtml(p.merchant || p.description || "Sem descrição")}</div><div class="cat-sub">${escHtml(p.category || "")} ${escHtml(status)}</div></td>
-          <td>${parcela}</td>
-          <td style="text-align:right;font-weight:600;white-space:nowrap"><span class="negativo">${fmt(p.amount)}</span></td>
-        </tr>`;
-      }).join("")}
-    </tbody>
-  </table>`;
-}
-
 let txLimite = 10;
 let filtroAtual = "todas";
 let mesSelecionado = null;
@@ -2568,10 +2551,7 @@ document.getElementById("orcSalvar").addEventListener("click", async () => {
 async function carregarFaturas() {
   const area = document.getElementById("faturasCards");
   try {
-    const [fats, parcs] = await Promise.all([
-      fetch("/api/faturas").then(r => r.json()),
-      fetch("/api/parcelas").then(r => r.json()),
-    ]);
+    const fats = await fetch("/api/faturas").then(r => r.json());
 
     if (!fats.length) {
       area.innerHTML = `<div class="card">
@@ -2589,15 +2569,13 @@ async function carregarFaturas() {
         </div>`,
         ...fats.slice(0, 5).map(f => `
           <div class="card">
-            <div class="label">${f.cartao || "Cartão"} • Vence ${fmtData(f.due_date)}</div>
+            <div class="label">${escHtml(f.cartao || "Cartão")} • Vence ${fmtData(f.due_date)}</div>
             <div class="value positivo">${fmtCompact(f.total_amount)}</div>
             <div class="sub">Mínimo: ${fmt(f.minimum_payment)}</div>
           </div>`),
       ];
       area.innerHTML = cards.join("");
     }
-
-    document.getElementById("tabelaParcelas").innerHTML = montarTabelaParcelas(parcs);
   } catch (err) {
     area.innerHTML = blocoErro("Não foi possível carregar as faturas.");
   }
@@ -4639,25 +4617,31 @@ function renderCardEnvBackup(titulo, info, lastRun) {
       <div class="bkp-env-card">
         <div class="bkp-env-topo">
           <b>${escHtml(titulo)}</b>
-          <span class="cob-badge atrasado">Não mapeado</span>
+          <span class="cob-badge atrasado">Não configurado</span>
         </div>
-        <div class="cat-sub">Defina a pasta no ZimaOS/<code>docker-compose.yml</code> para ativar este destino.</div>
+        <div class="cat-sub">Configure <code>BACKUP_DIR_CLOUD</code> ou <code>BACKUP_CLOUD_WEBHOOK_URL</code> no <code>.env</code> para ativar o envio automático ao Google Drive.</div>
       </div>
     `;
   }
   const ultimo = info.files && info.files[0];
   const badgeCls = !info.writable ? "atrasado" : (lastRun && lastRun.ok === false ? "atrasado" : "pago");
-  const badgeTxt = !info.writable ? "Sem permissão" : "Ativo";
+  const badgeTxt = !info.writable ? "Sem permissão" : (lastRun && lastRun.ok === false ? "Erro no último envio" : "Ativo");
+  const qtdTxt = (info.filesCount !== null && info.filesCount !== undefined)
+    ? `${info.filesCount} arquivo(s)`
+    : `${(info.files || []).length} arquivo(s)`;
+  const modoTxt = info.mode === "webhook"
+    ? `Destino: <code>${escHtml(info.dir || "Google Drive (Webhook)")}</code>`
+    : `Pasta: <code>${escHtml(info.dir)}</code>`;
   return `
     <div class="bkp-env-card">
       <div class="bkp-env-topo">
         <b>${escHtml(titulo)}</b>
         <span class="cob-badge ${badgeCls}">${badgeTxt}</span>
       </div>
-      <div class="cat-sub" style="word-break:break-all">Pasta: <code>${escHtml(info.dir)}</code></div>
+      <div class="cat-sub" style="word-break:break-all">${modoTxt}</div>
       <div class="cat-sub" style="margin-top:4px">
         ${ultimo
-          ? `Último: <b>${dataBonita(ultimo.mtimeIso)}</b> (${fmtBytes(ultimo.sizeBytes)}) • ${info.files.length} arquivo(s)`
+          ? `Último: <b>${dataBonita(ultimo.mtimeIso)}</b> (${fmtBytes(ultimo.sizeBytes)}) • ${qtdTxt}`
           : "Nenhum snapshot gerado ainda"}
       </div>
       ${lastRun && lastRun.error ? `<div class="negativo" style="font-size:11.5px;margin-top:4px">${escHtml(lastRun.error)}</div>` : ""}
@@ -4850,6 +4834,12 @@ async function bootApp() {
   } catch {
     mostrarTelaLogin("Não foi possível verificar a sessão. Recarregue a página.");
   }
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
 }
 
 bootApp();

@@ -5,7 +5,7 @@ const cors = require("@fastify/cors");
 const cron = require("node-cron");
 const fastifyStatic = require("@fastify/static");
 const { sync, aplicarCorrecaoHistoricaCategorias } = require("./sync");
-const { monthly, ranking, assinaturas, insights, melhores, saldoTotal, transacoesRecentes, investimentos, investimentosPorInstituicao, faturas, parcelas, syncInfo } = require("./analyze");
+const { monthly, ranking, assinaturas, insights, melhores, saldoTotal, transacoesRecentes, investimentos, investimentosPorInstituicao, faturas, syncInfo } = require("./analyze");
 const db = require("./db");
 const registerFeatures = require("./features");
 const registerCobrancas = require("./cobrancas");
@@ -43,7 +43,6 @@ app.get("/api/transactions", (req) => transacoesRecentes(Number(req.query.limit)
 app.get("/api/investimentos", () => investimentos());
 app.get("/api/investimentos/instituicoes", () => investimentosPorInstituicao());
 app.get("/api/faturas", () => faturas());
-app.get("/api/parcelas", () => parcelas());
 app.get("/api/syncinfo", () => syncInfo());
 app.post("/api/sync", async () => {
   await runSync(true);
@@ -103,7 +102,7 @@ async function runSync(forcar = false) {
   } finally {
     syncEmAndamento = false;
   }
-  backup.executarBackupAutomatico();
+  await backup.executarBackupAutomatico();
 }
 
 runSync(false);

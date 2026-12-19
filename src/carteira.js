@@ -556,12 +556,6 @@ function registerCarteira(app, db) {
     return { ok: true };
   });
 
-  // POST /api/carteira/restaurar-planilha -> restaura os 181 lançamentos originais da planilha
-  app.post("/api/carteira/restaurar-planilha", async () => {
-    popularSeedSeVazio(true);
-    return { ok: true };
-  });
-
   return { calcularCarteira };
 }
 

@@ -20,6 +20,11 @@ const PUBLIC_EXACT = new Set([
   "/",
   "/index.html",
   "/favicon.svg",
+  "/manifest.json",
+  "/sw.js",
+  "/apple-touch-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
   "/robots.txt",
 ]);
 
