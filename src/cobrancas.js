@@ -145,7 +145,7 @@ module.exports = function registerCobrancas(app, db) {
     if (inicio && mes < inicio) {
       const temPagamento = ctx.pagosReg && ctx.pagosReg.has(`${cliente.id}:${mes}`);
       const temOverride = ctx.ovMapa && (ctx.ovMapa[cliente.id] || []).some((o) => o.mes === mes);
-      const temExtra = ctx.exMapa && ctx.exMapa[cliente.id] && ctx.exMapa[cliente.id][mes] > 0;
+      const temExtra = Boolean(ctx.exMapa && ctx.exMapa[cliente.id] && ctx.exMapa[cliente.id][mes] && ctx.exMapa[cliente.id][mes].qtd > 0);
       return Boolean(temPagamento || temOverride || temExtra);
     }
 
@@ -183,16 +183,25 @@ module.exports = function registerCobrancas(app, db) {
     return reajuste !== null ? reajuste : (cliente.valor_mensal || 0);
   }
 
-  // Total de extras por cliente/mês: mapa[cliente_id][mes] = valor
+  // Total de extras e descontos por cliente/mês: mapa[cliente_id][mes] = { total, positivos, descontos, qtd }
   function extrasDeTodos() {
     const linhas = db.prepare(`
-      SELECT cliente_id, mes, SUM(valor) AS total
+      SELECT cliente_id, mes,
+             SUM(valor) AS total,
+             SUM(CASE WHEN valor > 0 THEN valor ELSE 0 END) AS positivos,
+             SUM(CASE WHEN valor < 0 THEN ABS(valor) ELSE 0 END) AS descontos,
+             COUNT(*) AS qtd
       FROM cob_extras GROUP BY cliente_id, mes
     `).all();
     const mapa = {};
     for (const l of linhas) {
       if (!mapa[l.cliente_id]) mapa[l.cliente_id] = {};
-      mapa[l.cliente_id][l.mes] = l.total;
+      mapa[l.cliente_id][l.mes] = {
+        total: l.total || 0,
+        positivos: l.positivos || 0,
+        descontos: l.descontos || 0,
+        qtd: l.qtd || 0,
+      };
     }
     return mapa;
   }
@@ -405,11 +414,17 @@ module.exports = function registerCobrancas(app, db) {
     const b = req.body || {};
     const clienteId = Number(b.cliente_id);
     const mes = String(b.mes || "");
-    const valor = Number(b.valor);
+    const operacao = String(b.operacao || "").trim().toLowerCase();
+    let valor = Number(b.valor);
+    if (operacao === "subtrair" || operacao === "desconto") {
+      valor = -Math.abs(valor);
+    } else if (operacao === "somar") {
+      valor = Math.abs(valor);
+    }
     const descricao = b.descricao ? String(b.descricao).trim() : null;
 
-    if (!clienteId || !/^\d{4}-\d{2}$/.test(mes) || !Number.isFinite(valor) || valor <= 0) {
-      return reply.code(400).send({ error: "cliente_id, mes (YYYY-MM) e valor (> 0) são obrigatórios" });
+    if (!clienteId || !/^\d{4}-\d{2}$/.test(mes) || !Number.isFinite(valor) || valor === 0) {
+      return reply.code(400).send({ error: "cliente_id, mes (YYYY-MM) e valor diferente de zero são obrigatórios" });
     }
     const cliente = db.prepare(`SELECT id FROM cob_clientes WHERE id = ?`).get(clienteId);
     if (!cliente) return reply.code(404).send({ error: "cliente não encontrado" });
@@ -466,7 +481,8 @@ module.exports = function registerCobrancas(app, db) {
         }
 
         const base = valorBaseNoMes(c, overrides, mes);
-        const extras = (exMapa[c.id] && exMapa[c.id][mes]) || 0;
+        const exInfo = (exMapa[c.id] && exMapa[c.id][mes]) || { total: 0, positivos: 0, descontos: 0, qtd: 0 };
+        const extras = exInfo.total;
 
         const temPontual = overrides.some((o) => o.tipo === "pontual" && o.mes === mes);
         const temReajuste = overrides.some((o) => o.tipo === "reajuste" && o.mes === mes);
@@ -476,10 +492,12 @@ module.exports = function registerCobrancas(app, db) {
           nome: c.nome,
           tipo_cobranca: c.tipo_cobranca || "contrato",
           mes_inicio: mesInicioEfetivo(c),
-          valor_mensal: base,          // valor do contrato vigente no mês
-          valor_base: c.valor_mensal,  // valor base cadastrado no contrato
-          extras_total: extras,        // soma dos serviços extras do mês
-          valor_total: base + extras,  // o que deve ser cobrado no mês
+          valor_mensal: base,                // valor do contrato vigente no mês
+          valor_base: c.valor_mensal,        // valor base cadastrado no contrato
+          extras_total: extras,              // saldo líquido dos ajustes (extras - descontos)
+          extras_positivos: exInfo.positivos, // soma somente dos valores somados
+          descontos_total: exInfo.descontos,  // soma absoluta somente dos descontos subtraídos
+          valor_total: Math.max(0, base + extras), // o que deve ser cobrado no mês
           dia_cobranca: c.dia_cobranca,
           data_vencimento: c.data_vencimento,
           observacoes: c.observacoes || "",
@@ -525,8 +543,9 @@ module.exports = function registerCobrancas(app, db) {
 
     const totalDoMes = (cliente, mes) => {
       const base = valorBaseNoMes(cliente, ovMapa[cliente.id] || [], mes);
-      const extras = (exMapa[cliente.id] && exMapa[cliente.id][mes]) || 0;
-      return base + extras;
+      const exInfo = exMapa[cliente.id] && exMapa[cliente.id][mes];
+      const extras = exInfo ? exInfo.total : 0;
+      return Math.max(0, base + extras);
     };
 
     const pagosRows = db.prepare(`

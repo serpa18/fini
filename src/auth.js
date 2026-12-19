@@ -205,6 +205,16 @@ function registerAuth(app, db) {
 
   // Proteção global de rotas
   app.addHook("onRequest", async (req, reply) => {
+    const xfp = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+    if (
+      process.env.COOKIE_SECURE === "true" &&
+      xfp === "http" &&
+      (req.method === "GET" || req.method === "HEAD") &&
+      req.headers.host
+    ) {
+      return reply.code(301).redirect(`https://${req.headers.host}${req.url}`);
+    }
+
     const urlPath = String(req.url || "").split("?")[0];
 
     // Fail-closed: exige credenciais configuradas se APP_AUTH_REQUIRED=true
