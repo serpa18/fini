@@ -4948,7 +4948,7 @@ document.getElementById("btnSyncOperacoesInv").addEventListener("click", async (
   btn.textContent = "Sincronizando…";
   try {
     const r = await fetch("/api/carteira/sincronizar", { method: "POST" }).then(x => x.json());
-    await carregarCarteira();
+    await carregarCarteiraOperacoes();
     if (typeof carregarVisao === "function") carregarVisao().catch(() => {});
     if (r.skipped && r.reason) {
       alert(r.reason);
