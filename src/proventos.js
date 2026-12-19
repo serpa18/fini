@@ -2,11 +2,18 @@
 // src/proventos.js
 // Módulo de Proventos (Dividendos, Rendimentos de FII, JCP,
 // Amortizações, Cupom Tesouro e Aluguel de Ações / BTC)
-// - Auto-importa lançamentos da XP/Pluggy presentes em transactions
+// - Auto-importa lançamentos de qualquer banco/corretora (Inter, XP, Nubank, BTG, etc.)
 // - Permite cadastro manual, edição, exclusão e cálculo de Yield on Cost
 // ============================================================
 
 const { classificarAtivoB3 } = require("./carteira");
+
+const TICKER_BLACKLIST = new Set([
+  "PIX", "TED", "DOC", "CDB", "LCI", "LCA", "CRA", "CRI", "FII", "ETF", "BDR",
+  "BTC", "ETH", "JCP", "JSCP", "IOF", "IRRF", "TARIFA", "INTER", "DTVM",
+  "PAGO", "PARA", "DATA", "NOTA", "TAXA", "CRED", "PROV", "REND", "DIV",
+  "ITEM", "BANK", "PLUS", "ACAO", "ACOES", "COTA", "COTAS",
+]);
 
 function parseNumeroBR(str) {
   if (!str) return null;
@@ -14,13 +21,53 @@ function parseNumeroBR(str) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+function normalizarSemAcentoUpper(s) {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .trim();
+}
+
+function extrairCotasOpcional(upper) {
+  let m;
+  if ((m = upper.match(/\bS\/\s*([\d.,]+)/))) return parseNumeroBR(m[1]);
+  if ((m = upper.match(/([\d.,]+)\s*COTAS?\b/))) return parseNumeroBR(m[1]);
+  if ((m = upper.match(/QTD\.?\s*:?\s*([\d.,]+)/))) return parseNumeroBR(m[1]);
+  return null;
+}
+
+function extrairTickerB3(upper, knownTickers = []) {
+  const regex = /\b([A-Z]{4}(?:11|12|3[1-59]|[3-8])F?)\b/g;
+  let match;
+  while ((match = regex.exec(upper)) !== null) {
+    const cand = match[1].replace(/F$/, "");
+    if (!TICKER_BLACKLIST.has(cand) && !/^(LCI|LCA|CDB|CRI|CRA|DEB)/.test(cand)) {
+      return cand;
+    }
+  }
+  for (const raw of knownTickers) {
+    const tk = String(raw || "").trim().toUpperCase();
+    if (!tk || tk.length < 4 || tk.length > 8) continue;
+    const esc = tk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`\\b${esc}\\b`).test(upper)) return tk;
+  }
+  return null;
+}
+
 function extrairProventoDeTransacao(tx, knownTickers = []) {
   const amount = Number(tx.amount) || 0;
   if (amount <= 0) return null;
   const desc = String(tx.description || "").trim();
-  const upper = desc.toUpperCase();
+  const upper = normalizarSemAcentoUpper(desc);
+
+  // Evita classificar resgates/vendas/transferências como provento
+  if (/\b(RESGATE|VENDA|APLICACAO|COMPRA|ESTORNO|CASHBACK|REEMBOLSO)\b/.test(upper)) {
+    return null;
+  }
 
   let m;
+  // ---- Padrões clássicos XP Investimentos (preservados 100%) ----
   if ((m = upper.match(/DIVIDENDOS DE CLIENTES\s+([A-Z0-9]+)\s+S\/\s*([\d.,]+)/))) {
     const info = classificarAtivoB3(m[1]);
     return {
@@ -48,7 +95,7 @@ function extrairProventoDeTransacao(tx, knownTickers = []) {
       cotas_base: parseNumeroBR(m[2]),
     };
   }
-  if ((m = upper.match(/AMORTIZA[ÇC][ÃA]O\s+BR([A-Z]{4})[A-Z0-9]*\s+S\/\s*([\d.,]+)/))) {
+  if ((m = upper.match(/AMORTIZACAO\s+BR([A-Z]{4})[A-Z0-9]*\s+S\/\s*([\d.,]+)/))) {
     const prefix = m[1];
     const tickerMatch = knownTickers.find((t) => t.startsWith(prefix)) || (prefix + "11");
     const info = classificarAtivoB3(tickerMatch);
@@ -67,7 +114,7 @@ function extrairProventoDeTransacao(tx, knownTickers = []) {
       cotas_base: null,
     };
   }
-  if ((m = upper.match(/TAXA DE REMUNERA[ÇC][ÃA]O BTC\s+([A-Z0-9]+)/))) {
+  if ((m = upper.match(/TAXA DE REMUNERACAO BTC\s+([A-Z0-9]+)/))) {
     const prefix = m[1];
     const tickerMatch = knownTickers.find((t) => t.startsWith(prefix)) || prefix;
     const info = classificarAtivoB3(tickerMatch);
@@ -78,6 +125,53 @@ function extrairProventoDeTransacao(tx, knownTickers = []) {
       cotas_base: null,
     };
   }
+
+  // ---- Padrões universais (Banco Inter, Nubank, BTG, Rico, Clear, Itaú, Santander, Sicredi) ----
+  const ticker = extrairTickerB3(upper, knownTickers);
+  const cotas = extrairCotasOpcional(upper);
+
+  // JCP / JSCP
+  if (/(JUROS SOBRE CAPITAL|JUROS S\/?\s*CAP|\bJCP\b|\bJSCP\b)/.test(upper)) {
+    const info = ticker ? classificarAtivoB3(ticker) : { ativo: "JCP", classe: "Ações" };
+    return { ativo: info.ativo, classe: info.classe, tipo: "JCP", cotas_base: cotas };
+  }
+
+  // Dividendos
+  if (/(\bDIVIDENDOS?\b|PAGAMENTO DE DIVIDEND|CREDITO DE DIVIDEND|PROV\.?\s*DIV)/.test(upper)) {
+    const info = ticker ? classificarAtivoB3(ticker) : { ativo: "Dividendos", classe: "Ações" };
+    return { ativo: info.ativo, classe: info.classe, tipo: "Dividendo", cotas_base: cotas };
+  }
+
+  // Amortização
+  if (/\bAMORTIZACAO\b/.test(upper)) {
+    const brMatch = upper.match(/\bBR([A-Z]{4})[A-Z0-9]*\b/);
+    const tk = ticker || (brMatch ? (knownTickers.find((t) => t.startsWith(brMatch[1])) || brMatch[1] + "11") : "Amortização");
+    const info = classificarAtivoB3(tk);
+    return { ativo: info.ativo, classe: info.classe, tipo: "Amortização", cotas_base: cotas };
+  }
+
+  // Aluguel de Ações / Empréstimo de Ativos / BTC
+  if (/(ALUGUEL DE ACOES|EMPRESTIMO DE ATIVOS|REMUNERACAO BTC|TAXA DE DOADOR)/.test(upper)) {
+    const info = ticker ? classificarAtivoB3(ticker) : { ativo: "Aluguel BTC", classe: "Ações" };
+    return { ativo: info.ativo, classe: info.classe, tipo: "Aluguel BTC", cotas_base: cotas };
+  }
+
+  // Rendimentos (FII / Fiagro / Renda) — evita falso positivo de rendimento automático de conta/poupança
+  if (/(\bRENDIMENTOS?\b|DISTRIBUICAO DE REND|REND\.?\s*FII|CREDITO REND)/.test(upper)) {
+    const ehRendimentoInvest = Boolean(ticker) || /\b(FII|FIAGRO|FUNDO|PROVENTO|INTER DTVM|B3|CORRETORA)\b/.test(upper);
+    if (ehRendimentoInvest) {
+      const info = ticker ? classificarAtivoB3(ticker) : { ativo: "Rendimento FII", classe: "Fundo Imobiliário" };
+      return { ativo: info.ativo, classe: info.classe, tipo: "Rendimento", cotas_base: cotas };
+    }
+  }
+
+  // Genérico "PROVENTO(S)" acompanhado de ticker B3
+  if (/\bPROVENTOS?\b/.test(upper) && ticker) {
+    const info = classificarAtivoB3(ticker);
+    const tipo = info.classe === "Fundo Imobiliário" ? "Rendimento" : "Dividendo";
+    return { ativo: info.ativo, classe: info.classe, tipo, cotas_base: cotas };
+  }
+
   return null;
 }
 
@@ -296,8 +390,10 @@ function registerProventos(app, carteiraHelpers = {}) {
 
   // POST /api/proventos/sincronizar -> re-escaneia transactions do Pluggy
   app.post("/api/proventos/sincronizar", async (req) => {
-    const novos = importarDeTransacoes(req.userDb);
-    return { ok: true, novos };
+    const db = req.userDb;
+    const novos = importarDeTransacoes(db);
+    const total = Number(db.prepare("SELECT COUNT(*) AS n FROM inv_proventos").get().n) || 0;
+    return { ok: true, novos, total };
   });
 
   // POST /api/proventos -> cria provento manual

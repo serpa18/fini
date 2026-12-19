@@ -120,8 +120,60 @@ function createPluggyClient(config = {}) {
   }
 
   async function getInvestments(itemId) {
-    const data = await api(`/investments?itemId=${encodeURIComponent(itemId)}`);
-    return data.results || [];
+    // Tenta primeiro /v2/investments com paginação por cursor
+    try {
+      const all = [];
+      let next = null;
+      let pages = 0;
+      do {
+        const reqPath = next
+          ? `/v2/investments${next.startsWith("?") ? next : "?" + next}`
+          : `/v2/investments?itemId=${encodeURIComponent(itemId)}`;
+        const data = await api(reqPath);
+        all.push(...(data.results || []));
+        next = data.next || null;
+        pages++;
+      } while (next && pages < 20);
+      return all;
+    } catch (err) {
+      const msg = String(err.message || "");
+      // Fallback para /investments legado com paginação por página
+      if (!msg.includes("HTTP 404") && !msg.includes("HTTP 400") && !msg.includes("HTTP 405")) {
+        throw err;
+      }
+    }
+
+    const all = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const data = await api(`/investments?itemId=${encodeURIComponent(itemId)}&page=${page}&pageSize=500`);
+      all.push(...(data.results || []));
+      totalPages = Number(data.totalPages) || 1;
+      page++;
+    } while (page <= totalPages && page <= 20);
+    return all;
+  }
+
+  async function getInvestmentTransactions(investmentId) {
+    const all = [];
+    let page = 1;
+    let totalPages = 1;
+    try {
+      do {
+        const data = await api(`/investments/${encodeURIComponent(investmentId)}/transactions?page=${page}&pageSize=100`);
+        all.push(...(data.results || []));
+        totalPages = Number(data.totalPages) || 1;
+        page++;
+      } while (page <= totalPages && page <= 5);
+      return all;
+    } catch (err) {
+      const msg = String(err.message || "");
+      if (msg.includes("HTTP 400") || msg.includes("HTTP 403") || msg.includes("HTTP 404")) {
+        return [];
+      }
+      throw err;
+    }
   }
 
   async function getBills(accountId) {
@@ -144,6 +196,7 @@ function createPluggyClient(config = {}) {
     getTransactions,
     getCreditCards,
     getInvestments,
+    getInvestmentTransactions,
     getBills,
   };
 }

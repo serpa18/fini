@@ -1472,14 +1472,14 @@
           <div class="tab" data-inv-aba="proventos">Proventos</div>
         </div>
         <div id="invAcoesTopo" style="display:none;gap:10px;align-items:center;flex-wrap:wrap">
-          <label class="inv-toggle-xp" title="Na XP, Ações/Units/ETFs/BDRs têm taxa padrão de R$ 4,90 por ordem; FIIs, Tesouro Direto e Cripto têm taxa zero (R$ 0,00).">
+          <label class="inv-toggle-xp" title="Inclui ou desconsidera taxas de corretagem nos cálculos de preço médio. Corretoras como Inter, Nubank e Rico têm taxa zero; a XP aplica R$ 4,90 em Ações/ETFs/BDRs.">
             <input type="checkbox" id="chkTaxasXP" checked>
-            <span>Incluir corretagem XP (R$ 4,90)</span>
+            <span>Incluir taxas de corretagem</span>
           </label>
           <button id="btnNovaOperacaoInv">+ Nova operação</button>
         </div>
         <div id="invProvAcoesTopo" style="display:none;gap:10px;align-items:center;flex-wrap:wrap">
-          <button class="btn-sec" id="btnSyncProventosInv" title="Reimportar proventos detectados nas transações da XP/Pluggy">Sincronizar da XP</button>
+          <button class="btn-sec" id="btnSyncProventosInv" title="Reimportar proventos detectados nas suas contas e corretoras conectadas">Sincronizar proventos</button>
           <button id="btnNovoProventoInv">+ Novo provento</button>
         </div>
       </div>
@@ -1492,9 +1492,9 @@
           <div class="painel-topo">
             <div>
               <h2>Simulador de Valor de Venda &amp; Lucro Líquido</h2>
-              <div class="desc" style="margin-bottom:0">Calcule o preço de venda ideal, ponto de equilíbrio com corretagem XP e resultado líquido antes de vender</div>
+              <div class="desc" style="margin-bottom:0">Calcule o preço de venda ideal, ponto de equilíbrio com corretagem e resultado líquido antes de vender</div>
             </div>
-            <span class="cob-badge pago" id="simBadgeTaxaXP">Corretagem XP automática</span>
+            <span class="cob-badge pago" id="simBadgeTaxaXP">Corretagem automática</span>
           </div>
           <div class="inv-simulador-grid" style="margin-top:14px">
             <div>
@@ -1512,7 +1512,7 @@
                   <input type="number" id="simPrecoInput" min="0" step="0.01" placeholder="Ex.: 38,50">
                 </div>
                 <div class="inv-sim-campo">
-                  <label for="simTaxaInput">Taxa XP na venda (R$)</label>
+                  <label for="simTaxaInput">Taxa de corretagem na venda (R$)</label>
                   <input type="number" id="simTaxaInput" min="0" step="0.01" placeholder="4,90">
                 </div>
               </div>
@@ -1534,7 +1534,7 @@
           <div class="painel-topo">
             <div>
               <h2>Posição Consolidada &amp; Preço Médio por Ativo</h2>
-              <div class="desc" style="margin-bottom:0">Cálculo cronológico ponderado com taxas da XP e comparativo com saldo atual</div>
+              <div class="desc" style="margin-bottom:0">Cálculo cronológico ponderado com taxas de corretagem e comparativo com saldo atual</div>
             </div>
           </div>
           <div class="inv-filtros-bar" style="margin-top:12px">
@@ -1624,7 +1624,7 @@
           <div class="painel-topo">
             <div>
               <h2>Histórico de Proventos</h2>
-              <div class="desc" style="margin-bottom:0" id="invProvHistDesc">Importados automaticamente da XP + lançamentos manuais</div>
+              <div class="desc" style="margin-bottom:0" id="invProvHistDesc">Importados automaticamente das suas conexões + lançamentos manuais</div>
             </div>
           </div>
           <div class="inv-filtros-bar" style="margin-top:12px">
@@ -1910,11 +1910,11 @@
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end">
       <div style="display:flex;flex-direction:column;gap:5px">
-        <label style="margin:0">Corretagem XP (R$)</label>
+        <label style="margin:0">Taxa de corretagem (R$)</label>
         <input type="number" id="invOpTaxa" min="0" step="0.01" placeholder="4,90 ou 0,00">
       </div>
       <div class="desc" id="invOpTaxaHint" style="margin:0 0 6px;font-size:11.5px;line-height:1.35">
-        Padrão XP aplicado automaticamente pela classe do ativo.
+        Taxa sugerida automaticamente conforme sua corretora (editável).
       </div>
     </div>
     <div id="invOpResumoCalculo" style="background:var(--bg2);border:1px solid var(--borda);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--texto2)">
@@ -2944,7 +2944,7 @@ function renderInvestimentos(invRes, invInst, wealthHist = []) {
   } else {
     grid = `
       <div class="painel">
-        <div class="aviso">${svg(P.info, 16)} Nenhum investimento disponível pela sua conexão. Seu banco pode não expor esse produto via Pluggy — a estrutura está pronta para quando houver dados.</div>
+        <div class="aviso">${svg(P.info, 16)} Nenhum investimento retornado pela sua conexão ainda. Se você usa Banco Inter ou outra corretora via Meu Pluggy, confirme no app do banco (Open Finance → Dados compartilhados) se a permissão de <strong>Investimentos</strong> foi autorizada no consentimento, e depois clique em <strong>Sincronizar</strong>.</div>
       </div>`;
   }
 
@@ -3204,7 +3204,7 @@ function renderCarteiraResumo() {
     <div class="painel mini">
       <div class="mini-topo"><span class="mini-ico" style="color:#818cf8;background:rgba(129,140,248,.12)">${svg(P.layers, 14)}</span><div class="label">Custo em Carteira</div></div>
       <div class="value">${fmt(r.custoTotalCarteira)}</div>
-      <div class="sub">${r.ativosEmCarteira} ativos em carteira • ${invIncluirTaxasXP ? "c/ taxas XP (" + fmt(diffTaxas) + ")" : "sem corretagem"}</div>
+      <div class="sub">${r.ativosEmCarteira} ativos em carteira • ${invIncluirTaxasXP ? "c/ corretagem (" + fmt(diffTaxas) + ")" : "sem corretagem"}</div>
     </div>
     <div class="painel mini">
       <div class="mini-topo"><span class="mini-ico" style="color:#34d399;background:rgba(52,211,153,.12)">${svg(P.trend, 14)}</span><div class="label">Resultado a Mercado (Pluggy)</div></div>
@@ -3217,7 +3217,7 @@ function renderCarteiraResumo() {
       <div class="sub">Total vendido: ${fmt(r.totalVendasBruto)} • ${r.ativosEncerrados} posições encerradas</div>
     </div>
     <div class="painel mini">
-      <div class="mini-topo"><span class="mini-ico" style="color:#8b5cf6;background:rgba(139,92,246,.12)">${svg(P.shield, 14)}</span><div class="label">Corretagem XP Acumulada</div></div>
+      <div class="mini-topo"><span class="mini-ico" style="color:#8b5cf6;background:rgba(139,92,246,.12)">${svg(P.shield, 14)}</span><div class="label">Corretagem Acumulada</div></div>
       <div class="value">${fmt(r.totalTaxasXP)}</div>
       <div class="sub">${r.qtdOrdensComTaxa} ordens de Ações/ETF/BDR (R$ 4,90) • FII/Tesouro: R$ 0</div>
     </div>
@@ -3262,10 +3262,11 @@ function aoTrocarAtivoSimulador(forcarReset = false) {
   if (forcarReset || !qtdEl.value) {
     qtdEl.value = pos.cotas;
   }
-  taxaEl.value = invIncluirTaxasXP ? pos.taxaPadraoXP.toFixed(2) : "0.00";
-  badgeXP.textContent = pos.taxaPadraoXP > 0
-    ? `${pos.classe}: Corretagem XP R$ ${pos.taxaPadraoXP.toFixed(2).replace(".", ",")}`
-    : `${pos.classe}: Taxa Zero na XP (R$ 0,00)`;
+  const taxaSug = carteiraDados?.usaTaxaXP ? pos.taxaPadraoXP : 0;
+  taxaEl.value = invIncluirTaxasXP ? taxaSug.toFixed(2) : "0.00";
+  badgeXP.textContent = taxaSug > 0
+    ? `${pos.classe}: Corretagem R$ ${taxaSug.toFixed(2).replace(".", ",")}`
+    : `${pos.classe}: Taxa Zero (R$ 0,00)`;
 
   if (pos.temCotacaoPluggy && pos.precoAtual > 0) {
     btnMerc.style.display = "inline-flex";
@@ -3330,7 +3331,7 @@ function atualizarCalculoSimulador() {
   box.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:7px">
       <div class="inv-sim-linha">
-        <span>Seu Preço Médio (${invIncluirTaxasXP ? "c/ XP" : "s/ taxa"}):</span>
+        <span>Seu Preço Médio (${invIncluirTaxasXP ? "c/ taxa" : "s/ taxa"}):</span>
         <b>${fmt(pmUnit)}</b>
       </div>
       <div class="inv-sim-linha">
@@ -3452,8 +3453,8 @@ function renderTabelaPosicoes() {
           ${lista.map(p => {
             const cor = corClasseAtivo(p.classe);
             const subPM = p.taxasAcumuladas > 0
-              ? `<div class="cat-sub">${invIncluirTaxasXP ? "s/ taxa: " + fmt(p.precoMedioSemTaxas) : "c/ XP: " + fmt(p.precoMedioComTaxas)}</div>`
-              : `<div class="cat-sub">Isento de corretagem XP</div>`;
+              ? `<div class="cat-sub">${invIncluirTaxasXP ? "s/ taxa: " + fmt(p.precoMedioSemTaxas) : "c/ taxa: " + fmt(p.precoMedioComTaxas)}</div>`
+              : `<div class="cat-sub">Sem taxa de corretagem</div>`;
 
             const colMercado = p.temCotacaoPluggy
               ? `<div style="font-weight:600">${fmt(p.saldoPluggy)}</div><div class="cat-sub">~${fmt(p.precoAtual)} / cota</div>`
@@ -3487,7 +3488,7 @@ function renderTabelaPosicoes() {
                   <div style="font-weight:700;color:#fff">${fmt(p.precoMedio)}</div>
                   ${subPM}
                 </td>
-                <td style="text-align:right;color:#38bdf8;font-weight:600" title="Preço mínimo de venda por cota para empatar já descontando a taxa de venda da XP">
+                <td style="text-align:right;color:#38bdf8;font-weight:600" title="Preço mínimo de venda por cota para empatar já descontando a taxa de corretagem">
                   ${fmt(p.precoEquilibrioVenda)}
                 </td>
                 <td style="text-align:right;font-weight:600">${fmt(p.custoTotal)}</td>
@@ -3629,7 +3630,7 @@ function renderTabelaOperacoes() {
           <th>Ativo</th>
           <th style="text-align:right">Cotas</th>
           <th style="text-align:right">Preço Unit.</th>
-          <th style="text-align:right">Taxa XP</th>
+          <th style="text-align:right">Taxa</th>
           <th style="text-align:right">Total Operação</th>
           <th style="text-align:right">PM / Resultado</th>
           <th style="text-align:right">Ações</th>
@@ -3742,7 +3743,7 @@ function atualizarResumoModalInvOp() {
 
   document.getElementById("invOpResumoCalculo").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-      <span>Valor bruto: <b style="color:var(--texto)">${fmt(bruto)}</b> + Taxa XP: <b style="color:var(--texto)">${fmt(taxa)}</b></span>
+      <span>Valor bruto: <b style="color:var(--texto)">${fmt(bruto)}</b> + Taxa: <b style="color:var(--texto)">${fmt(taxa)}</b></span>
       <span>Total ${tipo === "compra" ? "c/ taxa" : "líquido"}: <b style="color:var(--verde)">${fmt(liquido)}</b> (${fmt(pmUnitOp)}/cota)</span>
     </div>
   `;
@@ -3755,10 +3756,11 @@ async function autoClassificarInputAtivo() {
     const info = await fetch(`/api/carteira/classificar?ativo=${encodeURIComponent(raw)}`).then(r => r.json());
     if (info && info.classe) {
       document.getElementById("invOpClasse").value = info.classe;
-      document.getElementById("invOpTaxa").value = Number(info.taxaXP || 0).toFixed(2);
-      document.getElementById("invOpTaxaHint").textContent = info.taxaXP > 0
-        ? `Padrão XP para ${info.classe}: R$ 4,90 por ordem.`
-        : `${info.classe}: Isento de corretagem na XP (R$ 0,00).`;
+      const taxaSug = Number(info.taxaSugerida ?? info.taxaXP ?? 0);
+      document.getElementById("invOpTaxa").value = taxaSug.toFixed(2);
+      document.getElementById("invOpTaxaHint").textContent = taxaSug > 0
+        ? `Taxa sugerida para ${info.classe}: R$ ${taxaSug.toFixed(2).replace(".", ",")} por ordem.`
+        : `${info.classe}: Taxa zero (R$ 0,00).`;
       atualizarResumoModalInvOp();
     }
   } catch (_) {}
@@ -3776,7 +3778,7 @@ function abrirModalInvOperacao(op = null) {
   document.getElementById("invOpPreco").value = (op && op.preco_unitario) ?? "";
   const taxaInicial = op && op.taxa_corretagem !== undefined
     ? Number(op.taxa_corretagem)
-    : taxaPadraoXPPorClasse(classeInicial);
+    : (carteiraDados?.usaTaxaXP ? taxaPadraoXPPorClasse(classeInicial) : 0);
   document.getElementById("invOpTaxa").value = taxaInicial.toFixed(2);
   document.getElementById("invOpObs").value = (op && op.observacoes) || "";
   atualizarResumoModalInvOp();
@@ -3788,11 +3790,11 @@ document.getElementById("btnNovaOpHist").addEventListener("click", () => abrirMo
 document.getElementById("invOpAtivo").addEventListener("blur", autoClassificarInputAtivo);
 document.getElementById("invOpAtivo").addEventListener("change", autoClassificarInputAtivo);
 document.getElementById("invOpClasse").addEventListener("change", (e) => {
-  const taxa = taxaPadraoXPPorClasse(e.target.value);
+  const taxa = carteiraDados?.usaTaxaXP ? taxaPadraoXPPorClasse(e.target.value) : 0;
   document.getElementById("invOpTaxa").value = taxa.toFixed(2);
   document.getElementById("invOpTaxaHint").textContent = taxa > 0
-    ? `Padrão XP para ${e.target.value}: R$ 4,90 por ordem.`
-    : `${e.target.value}: Isento de corretagem na XP (R$ 0,00).`;
+    ? `Taxa sugerida para ${e.target.value}: R$ ${taxa.toFixed(2).replace(".", ",")} por ordem.`
+    : `${e.target.value}: Taxa zero (R$ 0,00).`;
   atualizarResumoModalInvOp();
 });
 ["invOpTipo", "invOpCotas", "invOpPreco", "invOpTaxa"].forEach(id => {
@@ -4772,7 +4774,7 @@ function renderTabelaProventos() {
       <tbody>
         ${lista.map(p => {
           const cor = corTipoProvento(p.tipo);
-          const srcLabel = p.origem === "pluggy" ? "XP / Pluggy" : "Manual";
+          const srcLabel = p.origem === "pluggy" ? "Pluggy" : "Manual";
           return `
             <tr>
               <td style="color:var(--texto2);white-space:nowrap">${fmtData(p.data_pagamento)}</td>
@@ -4895,12 +4897,12 @@ document.getElementById("btnSyncProventosInv").addEventListener("click", async (
   try {
     const r = await fetch("/api/proventos/sincronizar", { method: "POST" }).then(x => x.json());
     await carregarProventos();
-    alert(`Sincronização concluída: ${r.novos || 0} novo(s) provento(s) importado(s) da XP/Pluggy.`);
+    alert(`Sincronização concluída: ${r.novos || 0} novo(s) provento(s) importado(s) das suas conexões.`);
   } catch (err) {
     alert("Erro ao importar proventos: " + err.message);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Sincronizar da XP";
+    btn.textContent = "Sincronizar proventos";
   }
 });
 

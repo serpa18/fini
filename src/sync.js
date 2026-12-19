@@ -1,5 +1,6 @@
 const { createPluggyClient } = require("./pluggy");
 const { categorize } = require("./categorizer");
+const { classificarAtivoB3 } = require("./carteira");
 
 // Categorias do Pluggy (inglês) → categorias do Fini (português)
 const CAT_PLUGGY = {
@@ -263,6 +264,7 @@ async function syncUser(db, pluggyConfig) {
 
   let totalAccounts = 0;
   let txCount = 0;
+  let investmentsCount = 0;
   const notices = [];
 
   for (const itemEntry of items) {
@@ -361,26 +363,105 @@ async function syncUser(db, pluggyConfig) {
       }
     }
 
-    if (!produtos.length || produtos.includes("INVESTMENTS")) {
-      try {
-        const inv = await pluggy.getInvestments(itemId);
-        if (Array.isArray(inv) && inv.length > 0) {
-          db.prepare("DELETE FROM investments WHERE item_id = ?").run(itemId);
-          for (const i of inv) {
-            upInv.run(i.id, i.name || "", i.type || "", i.subtype || "", i.code || "", i.balance ?? null, itemId, institution);
+    // Tenta SEMPRE buscar investimentos (mesmo quando item.products omite INVESTMENTS)
+    try {
+      const inv = await pluggy.getInvestments(itemId);
+      if (Array.isArray(inv) && inv.length > 0) {
+        db.prepare("DELETE FROM investments WHERE item_id = ?").run(itemId);
+        const insInvProv = db.prepare(`
+          INSERT OR IGNORE INTO inv_proventos
+            (tx_id, ativo, classe, tipo, valor, cotas_base, valor_por_cota, data_pagamento, mes_ano, origem, descricao)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pluggy', ?)
+        `);
+        const ignoradosProv = new Set(
+          db.prepare("SELECT tx_id FROM inv_proventos_ignorados").all().map((r) => r.tx_id)
+        );
+        const ativosComSaldo = [];
+
+        for (const i of inv) {
+          const bal =
+            (Number.isFinite(Number(i.balance)) && Number(i.balance) > 0 ? Number(i.balance) : null) ??
+            (Number.isFinite(Number(i.amount)) && Number(i.amount) > 0 ? Number(i.amount) : null) ??
+            (Number.isFinite(Number(i.amountOriginal)) && Number(i.amountOriginal) > 0 ? Number(i.amountOriginal) : null) ??
+            (Number(i.quantity) > 0 && Number(i.value) > 0 ? Number((Number(i.quantity) * Number(i.value)).toFixed(2)) : 0);
+          const code = i.code || i.isin || i.number || "";
+          upInv.run(i.id, i.name || "", i.type || "", i.subtype || "", code, bal, itemId, institution);
+          investmentsCount++;
+          if (bal > 0) ativosComSaldo.push(i);
+        }
+
+        // Auto-importa proventos vindos de /investments/{id}/transactions (até 40 ativos)
+        for (const invItem of ativosComSaldo.slice(0, 40)) {
+          try {
+            const invTxs = await pluggy.getInvestmentTransactions(invItem.id);
+            if (!Array.isArray(invTxs) || !invTxs.length) continue;
+            const rawTicker = invItem.code || invItem.name || "ATIVO";
+            const infoAtivo = classificarAtivoB3(rawTicker);
+            for (const t of invTxs) {
+              const tType = String(t.type || "").toUpperCase();
+              const movType = String(t.movementType || "").toUpperCase();
+              const desc = String(t.description || "").trim();
+              const descUpper = desc.toUpperCase();
+              const amt = Math.abs(Number(t.amount) || 0);
+              if (amt <= 0 || !t.id) continue;
+
+              const txId = `invtx:${t.id}`;
+              if (ignoradosProv.has(txId)) continue;
+
+              const isProvType = ["INTEREST", "DIVIDEND", "PROFIT", "AMORTIZATION"].includes(tType);
+              const isProvDesc = movType === "CREDIT" && (
+                descUpper.includes("DIVIDEND") ||
+                descUpper.includes("RENDIMENT") ||
+                descUpper.includes("JUROS S") ||
+                descUpper.includes("JCP") ||
+                descUpper.includes("JSCP") ||
+                descUpper.includes("PROVENT") ||
+                descUpper.includes("AMORTIZA")
+              );
+              if (!isProvType && !isProvDesc) continue;
+
+              let tipoProv = "Rendimento";
+              if (tType === "DIVIDEND" || descUpper.includes("DIVIDEND")) tipoProv = "Dividendo";
+              else if (tType === "AMORTIZATION" || descUpper.includes("AMORTIZA")) tipoProv = "Amortização";
+              else if (descUpper.includes("JCP") || descUpper.includes("JSCP") || descUpper.includes("JUROS S")) tipoProv = "JCP";
+              else if (tType === "INTEREST" && infoAtivo.classe === "Tesouro") tipoProv = "Cupom Tesouro";
+
+              const dataPag = String(t.date || t.tradeDate || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
+              const mesAno = dataPag.slice(0, 7);
+              const cotasBase = Number(t.quantity) > 0 ? Number(t.quantity) : null;
+              const vpc = cotasBase ? Number((amt / cotasBase).toFixed(6)) : null;
+
+              insInvProv.run(
+                txId,
+                infoAtivo.ativo,
+                infoAtivo.classe,
+                tipoProv,
+                amt,
+                cotasBase,
+                vpc,
+                dataPag,
+                mesAno,
+                desc || `${tipoProv} ${infoAtivo.ativo}`
+              );
+            }
+          } catch {
+            // mantém sync resiliente se a instituição não expor movimentações do ativo
           }
         }
-      } catch (err) {
-        notices.push("investimentos: " + err.message);
+      }
+    } catch (err) {
+      const msg = String(err.message || "");
+      if (!msg.includes("HTTP 403") && !msg.includes("HTTP 404")) {
+        notices.push("investimentos: " + msg);
       }
     }
   }
 
   setMeta.run("last_sync_at", new Date().toISOString());
 
-  console.log(`Sincronizado: ${totalAccounts} contas, ${txCount} transações`);
+  console.log(`Sincronizado: ${totalAccounts} contas, ${txCount} transações, ${investmentsCount} investimentos`);
   for (const n of notices) console.log("Observação:", n);
-  return { skipped: false, totalAccounts, txCount, notices };
+  return { skipped: false, totalAccounts, txCount, investmentsCount, notices };
 }
 
 module.exports = {

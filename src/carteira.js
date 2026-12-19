@@ -80,6 +80,19 @@ function classificarAtivoB3(rawTicker, classeForcada = null) {
   return { ativo, tickerOriginal, classe, taxaXP };
 }
 
+function usuarioUsaXP(db) {
+  if (!db) return false;
+  try {
+    const hasXpAcc = db.prepare("SELECT 1 FROM accounts WHERE LOWER(COALESCE(institution, '')) LIKE '%xp%' LIMIT 1").get();
+    if (hasXpAcc) return true;
+    const hasXpInv = db.prepare("SELECT 1 FROM investments WHERE LOWER(COALESCE(institution, '')) LIKE '%xp%' LIMIT 1").get();
+    if (hasXpInv) return true;
+    const hasTaxa = db.prepare("SELECT 1 FROM inv_operacoes WHERE COALESCE(taxa_corretagem, 0) > 0 LIMIT 1").get();
+    if (hasTaxa) return true;
+  } catch { /* noop */ }
+  return false;
+}
+
 function registerCarteira(app) {
   // Calcula a carteira consolidada + preço médio + cruzamento com Pluggy para o db do usuário
   function calcularCarteira(db, incluirTaxas = true) {
@@ -361,6 +374,7 @@ function registerCarteira(app) {
 
     return {
       incluirTaxas,
+      usaTaxaXP: usuarioUsaXP(db),
       resumo: {
         custoTotalCarteira,
         custoTotalComTaxas,
@@ -397,7 +411,13 @@ function registerCarteira(app) {
   // GET /api/carteira/classificar?ativo=TAEE11
   app.get("/api/carteira/classificar", async (req) => {
     const raw = (req.query.ativo || "").trim();
-    return classificarAtivoB3(raw, req.query.classe || null);
+    const info = classificarAtivoB3(raw, req.query.classe || null);
+    const usaXP = usuarioUsaXP(req.userDb);
+    return {
+      ...info,
+      usaTaxaXP: usaXP,
+      taxaSugerida: usaXP ? info.taxaXP : 0,
+    };
   });
 
   // POST /api/carteira/operacoes -> adiciona nova compra ou venda
@@ -416,9 +436,10 @@ function registerCarteira(app) {
     if (!/^\d{4}-\d{2}$/.test(mesAno)) return reply.code(400).send({ error: "Informe o mês/ano no formato YYYY-MM." });
 
     const info = classificarAtivoB3(rawAtivo, body.classe || null);
+    const usaXP = usuarioUsaXP(db);
     const taxa = body.taxa_corretagem !== undefined && body.taxa_corretagem !== "" && body.taxa_corretagem !== null
       ? Math.max(0, Number(body.taxa_corretagem) || 0)
-      : info.taxaXP;
+      : (usaXP ? info.taxaXP : 0);
     const valorBruto = body.valor_bruto !== undefined && Number(body.valor_bruto) > 0
       ? Number(body.valor_bruto)
       : Number((cotas * precoUnitario).toFixed(2));
@@ -506,4 +527,5 @@ function registerCarteira(app) {
 }
 
 registerCarteira.classificarAtivoB3 = classificarAtivoB3;
+registerCarteira.usuarioUsaXP = usuarioUsaXP;
 module.exports = registerCarteira;
