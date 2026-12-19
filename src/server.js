@@ -175,7 +175,7 @@ function createApp({ autoSyncOnBoot = true, enableCron = true } = {}) {
   return { app, masterStore, userDbManager, runSyncForUser, runSyncAllUsers, backup };
 }
 
-if (require.main === module || typeof PhusionPassenger !== "undefined") {
+if (process.env.FINI_SKIP_AUTO_START !== "1") {
   const { app } = createApp({ autoSyncOnBoot: true, enableCron: true });
   const porta = Number(process.env.PORT) || 8181;
   if (typeof PhusionPassenger !== "undefined") {
