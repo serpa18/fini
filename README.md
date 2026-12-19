@@ -1,196 +1,248 @@
-<div align="center">
+# Fini — Controle Financeiro Pessoal & Gestão de Cobranças
 
-# 💰 Fini
+![Node](https://img.shields.io/badge/Node.js-24%2B-339933?logo=node.js&logoColor=white)
+![Fastify](https://img.shields.io/badge/Fastify-4.x-000000?logo=fastify&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-WAL%20(node%3Asqlite)-003B57?logo=sqlite&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-iOS%20%26%20Android-5A0FC8?logo=pwa&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-GHCR%20%2B%20Watchtower-2496ED?logo=docker&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-FFF6E8?labelColor=0A0A0A)
 
-![Node](https://img.shields.io/badge/node-20%2B-339933?logo=node.js&logoColor=white)
-![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-yellow)
+Painel financeiro pessoal **auto-hospedado** com visual **Lumen Obsidian Private**, conectado a bancos e corretoras via **Open Finance (Pluggy)**, com gestão de investimentos (preço médio e proventos), controle de cobranças de clientes, autenticação blindada, **PWA instalável** e **backup automático em dois ambientes** (HD local + Google Drive).
 
-**Dashboard pessoal de finanças com Open Finance Brasil**
-
-Sincronize contas, cartões, faturas e investimentos automaticamente via Pluggy — tudo em um dashboard moderno, rápido e com tema escuro.
-
-</div>
+> **Nota de privacidade:** todas as capturas de tela abaixo foram geradas com **dados 100% fictícios** de demonstração.
 
 ---
 
-## 📋 Sobre o projeto
+## Capturas de Tela
 
-O **Fini** é um aplicativo web de gestão financeira pessoal, projetado para rodar 24/7 em um servidor doméstico (ZimaOS + Docker). Ele se conecta às suas instituições bancárias por meio do **Pluggy** (Open Finance Brasil), sincroniza os dados automaticamente e os transforma em métricas, gráficos e insights acionáveis.
+### Visão Geral (Desktop)
+![Fini — Visão Geral (Desktop)](docs/screenshots/visao-geral.png)
 
-Além das finanças pessoais, inclui um módulo independente de **cobranças de clientes**, com controle de contratos, status de pagamento mensal e visão anual de recebimentos.
+### Principais Telas
 
-## ✨ Funcionalidades
+| Investimentos & Alocação | Proventos & Yield on Cost |
+| :---: | :---: |
+| ![Fini — Investimentos](docs/screenshots/investimentos.png) | ![Fini — Proventos](docs/screenshots/proventos.png) |
 
-### Visão Geral
-- Cards de saldo total, entradas, saídas e investimentos do mês
-- Comparação com o mês anterior (variação %)
-- Gráfico de fluxo mensal (entradas vs. saídas) com médias do ano
-- Rosca de despesas por categoria
-- Recordes: maior ganho, pico de gastos e poupança do ano
-- Mini-gráfico de poupança mensal (sparkline)
+| Cobranças & Ajustes (`± Ajuste`) | Autenticação (Login Blindado) |
+| :---: | :---: |
+| ![Fini — Cobranças](docs/screenshots/cobrancas.png) | ![Fini — Login](docs/screenshots/login.png) |
 
-### Transações
-- Lista completa com busca por descrição, categoria ou valor
-- Filtros por tipo (entradas/saídas) e por período (mês, 3 meses, ano)
+### Experiência Mobile / PWA (iPhone)
+<p align="center">
+  <img src="docs/screenshots/mobile.png" alt="Fini — Mobile / PWA" width="320" />
+</p>
 
-### Faturas
-- Próximas faturas em aberto com valor e data de vencimento
-- Compras parceladas ativas com número de parcelas
+---
 
-### Investimentos
-- Patrimônio investido consolidado (Visão Geral)
-- Classificação automática por classe de ativo (FIIs, ações, fundos, ETFs, BDRs, Tesouro, CDB, cripto)
-- Distribuição da carteira em pizza com legenda detalhada
-- Evolução do patrimônio mês a mês (saldo + investimentos)
-- Montante investido por instituição
-- **Operações & Preço Médio**: registro de compras e vendas com cálculo automático da taxa XP, preço médio (com/sem taxas), preço de equilíbrio de venda e simulador de lucro
-- **Proventos**: auto-importação de dividendos, rendimentos de FII, JCP, amortizações, cupons e aluguel BTC + cadastro manual e cálculo de Yield on Cost (YoC)
+## O que o Fini faz
 
-### Categorias & Lançamentos
-- Edição manual de categoria direto nas transações, com opção **Aplicar sempre** para memorizar regras por estabelecimento/descrição
-- Orçamento mensal por categoria com barras de progresso e alertas visuais
-- Ranking de gastos do mês
+### Design **Lumen Obsidian Private** & Acessibilidade
+- Interface em preto OLED (`#000000` / `#0A0A0A`) com fio de luz champagne (`#FFF6E8`) e contraste **WCAG AA**.
+- Tipografia combinada: **Montserrat**, **Inter** e **JetBrains Mono** (`tabular-nums` para alinhamento perfeito de valores monetários).
+- **Layout Mobile 100% alinhado**, com topo compacto em linha única e barra de navegação inferior fixa.
+- **Modo Privacidade (`👁`)**: oculta instantaneamente saldos, valores e receitas na tela com um único toque.
 
-### Backup & Exportação
-- Backup diário automático e seguro do SQLite (`VACUUM INTO`) em **2 ambientes**: HD local e Google Drive (via montagem ZimaOS)
-- Download imediato do banco `.db` e exportação CSV (transações, operações, posições, proventos e cobranças)
+### PWA Instalável (iOS e Android)
+- Pronto para instalar na tela inicial como aplicativo nativo (`public/manifest.json`, `public/sw.js`, `public/apple-touch-icon.png` 180×180, `public/icon-192.png` e `public/icon-512.png`).
+- Service Worker configurado para cachear **apenas assets estáticos** — rotas `/api/*` nunca são armazenadas em cache.
+- Suporte a `viewport-fit=cover` e `safe-area-inset` para iPhone (notch/Dynamic Island e barra de gestos).
 
-### Cobranças (módulo independente)
-- Cadastro de clientes com valor de contrato, dia da cobrança e vencimento (ou indeterminado)
-- Status de pagamento mensal: pago, pendente e atrasado (calculado automaticamente)
-- Soma de valores extras ao contrato, com histórico e motivo
-- Visão geral do ano: esperado vs. recebido, mês a mês
-- Seletor de anos para consultar períodos anteriores
-- Filtro por status com contadores ao vivo
+### Autenticação & Blindagem de Segurança
+- Login por e-mail e senha (`src/auth.js`) com hash **`scrypt`** e comparação resistente a timing attacks (`timingSafeEqual`).
+- Cookie de sessão **`fini_session`** assinado com **HMAC-SHA256** (`HttpOnly`, `SameSite=Lax`, `Secure`).
+- Modo **fail-closed** (`APP_AUTH_REQUIRED=true`), bloqueando todas as rotas `/api/*` e downloads quando não autenticado.
+- Rate-limit (`429`) contra força bruta após tentativas repetidas.
+- Redirecionamento `301` de HTTP → HTTPS em produção, CORS restritivo, `X-Frame-Options: DENY`, `X-Robots-Tag: noindex, nofollow` e `public/robots.txt`.
 
-### Gerais
-- Sincronização automática diária (3h) via cron + botão manual
-- Tema escuro, responsivo (menu inferior no mobile)
-- Perfil personalizável por instância (variável de ambiente)
-- Aviso de expiração de consentimento Open Finance
+### Visão Geral, Transações & Edição de Categorias
+- Consolidação multi-bancos e multi-corretoras via Pluggy (Open Finance), com sincronização manual e automática diária às 03:00 (`node-cron`).
+- Saldo consolidado com centavos, variação mensal, poupança acumulada, ranking de despesas, assinaturas recorrentes e insights do mês.
+- Fallback inteligente na virada de ano para gráficos e indicadores.
+- **Edição manual de categoria** em qualquer transação, com opção de criar regras **`"Aplicar sempre"`** (salvas em `tx_manual_overrides` e `tx_category_rules`, preservadas entre sincronizações).
 
-## 🛠️ Tecnologias
+### Faturas de Cartão
+- Acompanhamento direto das **faturas abertas** por cartão, exibindo valor total, pagamento mínimo, fechamento e vencimento.
+- *(A antiga aba de compras parceladas foi removida para manter a interface enxuta e focada no fluxo real de caixa.)*
 
-| Camada | Tecnologia |
-|---|---|
-| Backend | Node.js + Fastify |
-| Banco de dados | SQLite |
-| Frontend | HTML, CSS e JavaScript (SPA, sem framework) |
-| Gráficos | Chart.js 4 |
-| Agendamento | node-cron |
-| Open Finance | Pluggy API |
-| Infra | Docker, Git |
+### Investimentos, Operações & Proventos
+- **Visão Geral**: patrimônio investido consolidado, alocação por classe de ativo e por instituição, além de gráfico de evolução patrimonial (`wealth_history`).
+- **Operações & Preço Médio**: registro de compras e vendas com cálculo automático de **Preço Médio**, taxa de corretagem padrão XP e **Simulador de Venda** (lucro líquido e IR estimado). *(A antiga opção de restaurar planilha foi removida.)*
+- **Proventos**: controle de dividendos, FIIs, JCP e aluguel (BTC), com **auto-importação da XP/Pluggy**, filtros padronizados por ano/tipo/ativo e cálculo de **Yield on Cost (YoC)** global e por papel.
 
-## 🚀 Instalação
+### Cobranças & Controle de Clientes
+- Gestão independente de contratos **recorrentes** e cobranças **avulsas**.
+- Navegação rápida entre meses (`‹` / `›`), incluindo liberação antecipada de **janeiro do ano seguinte**.
+- Barra de progresso mensal (recebido vs. esperado), status de pagamento (Pago, Pendente, Atrasado) e reajustes pontuais ou recorrentes.
+- Botão **`± Ajuste`**: permite **somar extras** (serviços adicionais, horas extras) ou **subtrair descontos** por cliente e por mês.
+
+### Backup em 2 Ambientes & Exportação CSV
+- Snapshot consistente do SQLite via **`VACUUM INTO`** (seguro com `WAL` ativo), com verificação de integridade e retenção automática (`BACKUP_KEEP`).
+- **Destino 1 — HD Local**: diretório configurável via `BACKUP_DIR_LOCAL`.
+- **Destino 2 — Google Drive** (duas opções):
+  - **Opção A (ZimaOS / Docker):** pasta local sincronizada/montada (`BACKUP_DIR_CLOUD`).
+  - **Opção B (Hospedagem Web / cPanel):** envio automático via **Webhook Google Apps Script** (`scripts/gdrive-backup-webhook.gs`) usando `BACKUP_CLOUD_WEBHOOK_URL` e `BACKUP_CLOUD_WEBHOOK_TOKEN`.
+- Download manual do arquivo `.db` e **exportação CSV** (UTF-8 com BOM, pronta para Excel) de transações, investimentos, proventos e cobranças.
+
+### Performance & SQLite Nativo
+- Utiliza **`node:sqlite`** nativo do **Node.js 24+**, dispensando compilação de módulos C++ nativos.
+- Banco configurado em modo **`WAL`**, `synchronous = NORMAL`, `busy_timeout = 5000` e transações em lote para sincronizações rápidas e estáveis.
+
+---
+
+## Estrutura do Projeto
+
+```text
+fini/
+├── .github/workflows/
+│   └── docker-publish.yml          # Build & publish automático no GHCR
+├── data/                           # Banco SQLite local (ignorado no Git)
+├── docs/screenshots/               # Capturas de tela (dados fictícios)
+│   ├── cobrancas.png
+│   ├── investimentos.png
+│   ├── login.png
+│   ├── mobile.png
+│   ├── proventos.png
+│   └── visao-geral.png
+├── public/
+│   ├── apple-touch-icon.png        # Ícone iOS (180×180)
+│   ├── favicon.svg
+│   ├── icon-192.png                # Ícone PWA (192×192)
+│   ├── icon-512.png                # Ícone PWA (512×512)
+│   ├── index.html                  # SPA (Lumen Obsidian Private)
+│   ├── manifest.json               # Manifesto PWA
+│   ├── robots.txt                  # Bloqueio de indexação
+│   └── sw.js                       # Service Worker (sem cache de /api/*)
+├── scripts/
+│   └── gdrive-backup-webhook.gs    # Webhook Apps Script para backup no Drive
+├── src/
+│   ├── analyze.js                  # Consultas, saldos, fluxo, faturas e rankings
+│   ├── auth.js                     # Login, scrypt, cookie HMAC, rate-limit e headers
+│   ├── backup.js                   # Backup dual (VACUUM INTO), retenção e CSV
+│   ├── carteira.js                 # Operações, preço médio e simulador de venda
+│   ├── categorizer.js              # Categorização automática de transações
+│   ├── cobrancas.js                # Contratos, avulsos, extras/descontos (± Ajuste)
+│   ├── db.js                       # Inicialização SQLite WAL e migrações
+│   ├── features.js                 # Orçamentos, patrimônio e regras manuais
+│   ├── pluggy.js                   # Cliente REST da API Pluggy (Open Finance)
+│   ├── proventos.js                # Proventos, auto-importação XP/Pluggy e YoC
+│   ├── server.js                   # Servidor Fastify + suporte Phusion Passenger
+│   └── sync.js                     # Sincronização e preservação de overrides
+├── .dockerignore
+├── .env.example                    # Modelo completo de variáveis de ambiente
+├── .gitignore
+├── docker-compose.yml              # Stack Fini + Watchtower
+├── Dockerfile                      # Imagem Node 24 Alpine
+├── LICENSE                         # MIT License (Gabriel Serpa)
+├── package.json
+└── README.md
+```
+
+---
+
+## Como Instalar e Rodar
 
 ### Pré-requisitos
-- Node.js 24+ (usa `node:sqlite` nativo) ou Docker
-- Conta no [Pluggy](https://pluggy.ai) com `clientId` e `clientSecret`
-- Git
+- **Node.js 24+** (obrigatório para o módulo nativo `node:sqlite`)
+- Conta na [Pluggy](https://www.pluggy.ai/) com `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e ao menos um `PLUGGY_ITEM_ID`
 
-### 1. Clone o repositório
+### 1. Rodando localmente
 
 ```bash
 git clone https://github.com/serpa18/fini.git
 cd fini
-```
-
-### 2. Configure as variáveis de ambiente
-
-Copie `.env.example` para `.env` e preencha suas credenciais:
-
-```env
-PLUGGY_CLIENT_ID=seu_client_id
-PLUGGY_CLIENT_SECRET=seu_client_secret
-PORT=8181
-APP_USER_NAME=Seu Nome
-BACKUP_DIR_LOCAL=/app/backups/local
-BACKUP_DIR_CLOUD=/app/backups/gdrive
-BACKUP_KEEP=15
-```
-
-### 3. Instale as dependências e inicie
-
-```bash
+cp .env.example .env
 npm install
 npm start
 ```
 
-### Alternativa: Docker Compose (ZimaOS / servidor doméstico com Watchtower)
+Acesse `http://localhost:8181`.
+
+Para gerar o hash de senha e o segredo de sessão usados em produção:
+
+```bash
+# Hash scrypt da sua senha de login
+node -e 'console.log(require("./src/auth").hashPassword("SUA_SENHA_FORTE"))'
+
+# Segredo HMAC-SHA256 (32 bytes hex)
+node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))'
+```
+
+---
+
+### 2. Hospedagem Web / cPanel (CloudLinux + Phusion Passenger)
+
+O `src/server.js` detecta automaticamente o ambiente **`PhusionPassenger`** e ajusta o `listen()`.
+
+1. No cPanel, acesse **Setup Node.js App** e crie uma aplicação com:
+   - **Node.js version:** `24.x`
+   - **Application mode:** `Production`
+   - **Application root:** pasta do projeto (ex.: `apps/fini`)
+   - **Application startup file:** `src/server.js`
+2. Configure o arquivo `.env` na raiz do app (usando os valores de `.env.example`), garantindo `APP_AUTH_REQUIRED=true` e `COOKIE_SECURE=true`.
+3. Instale as dependências (`Run NPM Install` ou via SSH) e reinicie a aplicação.
+4. Ative o **AutoSSL** no subdomínio para HTTPS automático.
+
+**Backup no Google Drive via Webhook (cPanel / hospedagem compartilhada):**
+1. Crie um novo projeto em [script.google.com](https://script.google.com/) e cole o conteúdo de [`scripts/gdrive-backup-webhook.gs`](./scripts/gdrive-backup-webhook.gs).
+2. Configure a pasta de destino e o token secreto nas propriedades do script.
+3. Implante como **App da Web** (`Executar como: Eu`, `Acesso: Qualquer pessoa`).
+4. Preencha `BACKUP_CLOUD_WEBHOOK_URL` e `BACKUP_CLOUD_WEBHOOK_TOKEN` no `.env` do Fini.
+
+---
+
+### 3. Docker / ZimaOS + Atualização Automática (Watchtower)
+
+Cada push na branch `main` dispara o workflow [`.github/workflows/docker-publish.yml`](./.github/workflows/docker-publish.yml), publicando a imagem em `ghcr.io/serpa18/fini:latest`.
+
+1. Copie `.env.example` para `.env`, preencha as credenciais e ajuste os volumes locais (`ZIMA_BACKUP_LOCAL` e `ZIMA_BACKUP_GDRIVE`).
+2. Suba a stack com Docker Compose:
 
 ```bash
 docker compose up -d
 ```
 
-O `docker-compose.yml` já sobe o **Fini** com volumes para `./data`, backup local e Google Drive, além do **Watchtower** para atualização automática via `ghcr.io/serpa18/fini:latest`.
-
-## 💻 Uso
-
-Acesse **http://localhost:8181** no navegador.
-
-| Ação | Como fazer |
-|---|---|
-| Primeira sincronização | Conecte suas contas no dashboard do Pluggy e clique em **Sincronizar agora** |
-| Sincronização automática | Ocorre diariamente às 3h (configurável em `src/server.js`) |
-| Orçamentos | Aba **Categorias** → "+ Definir orçamento" |
-| Cobranças | Aba **Cobranças** → "+ Novo cliente" |
-
-> 💡 O banco de dados SQLite é criado e migrado automaticamente na primeira execução.
-
-### Atualização automática (GitHub Actions + Watchtower)
-
-A cada push na `main`, o workflow em `.github/workflows/docker-publish.yml` publica uma imagem multi-arquitetura (`amd64` + `arm64`) em `ghcr.io/serpa18/fini:latest`, permitindo que o **Watchtower** atualize o container automaticamente no ZimaOS.
-
-## 📁 Estrutura do projeto
-
-```
-fini/
-├── src/
-│   ├── server.js        # Servidor Fastify, rotas da API e cron
-│   ├── db.js            # Conexão, WAL, restauração automática e schema SQLite
-│   ├── sync.js          # Sincronização Pluggy + categorização com regras manuais
-│   ├── analyze.js       # Métricas e consultas (mensal, ranking, insights…)
-│   ├── features.js      # Orçamentos, patrimônio e edição/regras de categorias
-│   ├── cobrancas.js     # Módulo de cobranças de clientes
-│   ├── carteira.js      # Carteira B3, preço médio, taxa XP e simulador
-│   ├── proventos.js     # Dividendos, FIIs, JCP, aluguel BTC e Yield on Cost
-│   └── backup.js        # Backup dual (HD + Google Drive) e exportações CSV
-├── public/
-│   ├── index.html       # Interface completa (SPA Liquid Glass)
-│   └── favicon.svg
-├── .env                 # Variáveis de ambiente (não versionar)
-├── Dockerfile
-├── docker-compose.yml
-└── package.json
-```
-
-## 🤝 Contribuição
-
-Projeto de uso pessoal, mas sugestões são bem-vindas!
-
-1. Faça um fork do projeto
-2. Crie uma branch: `git checkout -b minha-feature`
-3. Commit das alterações: `git commit -m "feat: minha feature"`
-4. Push para a branch: `git push origin minha-feature`
-5. Abra um Pull Request
-
-## 📄 Licença
-
-Distribuído sob a licença **MIT**. Veja o arquivo `LICENSE` para mais detalhes.
-
-<!-- Se preferir outra licença (Apache-2.0, GPL-3.0 etc.), ajuste o texto acima e o badge do topo. -->
-
-## 📬 Contato
-
-**Gabriel Serpa**
-
-- GitHub: [serpa18](https://github.com/serpa18)
+O **Watchtower** incluído no `docker-compose.yml` verifica novas versões da imagem e atualiza o container automaticamente, preservando os dados montados em `/app/data` e os backups em `/app/backups`.
 
 ---
 
-<div align="center">
+## Variáveis de Ambiente
 
-Feito com ☕ e Node.js
+Todas as opções disponíveis em [`.env.example`](./.env.example):
 
-</div>
+| Variável | Descrição |
+| :--- | :--- |
+| `PLUGGY_CLIENT_ID` | Client ID da sua aplicação Pluggy |
+| `PLUGGY_CLIENT_SECRET` | Client Secret da sua aplicação Pluggy |
+| `PLUGGY_ITEM_ID` | ID(s) das conexões bancárias separados por vírgula |
+| `PLUGGY_ITEM_NAMES` | Nomes amigáveis das instituições (mesma ordem de `PLUGGY_ITEM_ID`) |
+| `PORT` | Porta HTTP do servidor (padrão: `8181`) |
+| `APP_USER_NAME` | Nome exibido no avatar/perfil da instância |
+| `APP_AUTH_REQUIRED` | Exige login para acessar painel e APIs (`true` recomendado em produção) |
+| `APP_AUTH_EMAIL` | E-mail autorizado a fazer login |
+| `APP_AUTH_PASSWORD_HASH` | Hash `scrypt` gerado via `src/auth.js` |
+| `APP_SESSION_SECRET` | Segredo HMAC (32+ bytes hex) para assinatura de cookies de sessão |
+| `COOKIE_SECURE` | Define flag `Secure` no cookie (`true` em produção com HTTPS) |
+| `CORS_ORIGINS` | Lista opcional de origens permitidas em CORS (vazio = mesma origem) |
+| `BACKUP_DIR_LOCAL` | Pasta do backup em HD local (padrão Docker: `/app/backups/local`) |
+| `BACKUP_DIR_CLOUD` | Opção A: pasta montada do Google Drive (ex.: ZimaOS) |
+| `BACKUP_CLOUD_WEBHOOK_URL` | Opção B: URL do Web App Google Apps Script (`scripts/gdrive-backup-webhook.gs`) |
+| `BACKUP_CLOUD_WEBHOOK_TOKEN` | Token secreto para autenticar o envio ao webhook do Drive |
+| `BACKUP_KEEP` | Quantidade de backups mantidos por ambiente (padrão: `15`) |
+| `ZIMA_BACKUP_LOCAL` | Caminho real no host montado em `/app/backups/local` (Docker/ZimaOS) |
+| `ZIMA_BACKUP_GDRIVE` | Caminho real no host montado em `/app/backups/gdrive` (Docker/ZimaOS) |
+
+---
+
+## Segurança e Dados Sensíveis
+
+- O repositório **não armazena** banco de dados, credenciais ou backups (`.env`, `data/*.db*`, `backups/` e `node_modules/` estão no `.gitignore`).
+- Nunca exponha uma instância pública com `APP_AUTH_REQUIRED=false`.
+- Ao reportar problemas ou compartilhar prints, utilize dados fictícios.
+
+---
+
+## Licença
+
+Distribuído sob a licença **MIT**. Copyright © 2026 **Gabriel Serpa**.
+Consulte o arquivo [`LICENSE`](./LICENSE) para o texto completo.

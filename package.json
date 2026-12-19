@@ -1,6 +1,7 @@
 {
   "name": "fini",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Painel financeiro pessoal conectado ao Pluggy",
   "main": "src/server.js",
   "scripts": {
