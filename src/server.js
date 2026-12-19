@@ -12,9 +12,21 @@ const registerCobrancas = require("./cobrancas");
 const registerCarteira = require("./carteira");
 const { registerProventos } = require("./proventos");
 const registerBackup = require("./backup");
+const registerAuth = require("./auth");
 
-const app = Fastify();
-app.register(cors, { origin: true });
+const app = Fastify({ trustProxy: true });
+
+const corsOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+app.register(cors, {
+  origin: corsOrigins.length ? corsOrigins : false,
+  credentials: true,
+});
+
+// ===== Segurança e Autenticação (protege TODAS as rotas /api/* e downloads) =====
+registerAuth(app, db);
 
 app.register(fastifyStatic, {
   root: path.join(__dirname, "..", "public"),
@@ -34,9 +46,7 @@ app.get("/api/faturas", () => faturas());
 app.get("/api/parcelas", () => parcelas());
 app.get("/api/syncinfo", () => syncInfo());
 app.post("/api/sync", async () => {
-  await sync();
-  proventos.importarDeTransacoes();
-  await registrarSnapshot();
+  await runSync(true);
   return { ok: true };
 });
 
@@ -67,20 +77,43 @@ const proventos = registerProventos(app, db, carteira);
 // ===== Backup em 2 ambientes (HD Local + Google Drive) e Exportação CSV =====
 const backup = registerBackup(app, db, carteira);
 
-async function runSync() {
+let syncEmAndamento = false;
+
+async function runSync(forcar = false) {
+  if (syncEmAndamento) return;
+  syncEmAndamento = true;
   try {
-    await sync();
-    proventos.importarDeTransacoes();
-    await registrarSnapshot(); // grava o snapshot de patrimônio após cada sync
+    let deveSincronizar = forcar;
+    if (!deveSincronizar) {
+      const lastRaw = db.prepare("SELECT value FROM meta WHERE key = 'last_sync_at'").get()?.value;
+      if (!lastRaw) {
+        deveSincronizar = true;
+      } else {
+        const decorridoMs = Date.now() - new Date(lastRaw).getTime();
+        deveSincronizar = !Number.isFinite(decorridoMs) || decorridoMs > 15 * 60 * 1000;
+      }
+    }
+    if (deveSincronizar) {
+      await sync();
+      proventos.importarDeTransacoes();
+      await registrarSnapshot(); // grava o snapshot de patrimônio após cada sync
+    }
   } catch (err) {
     console.error("Erro na sincronização:", err.message);
+  } finally {
+    syncEmAndamento = false;
   }
   backup.executarBackupAutomatico();
 }
 
-runSync();
-cron.schedule("0 3 * * *", runSync);
+runSync(false);
+cron.schedule("0 3 * * *", () => runSync(true));
 
-const porta = process.env.PORT || 8181;
-app.listen({ port: porta, host: "0.0.0.0" })
-  .then(() => console.log(`Fini rodando na porta ${porta}`));
+const porta = Number(process.env.PORT) || 8181;
+if (typeof PhusionPassenger !== "undefined") {
+  app.listen({ port: porta })
+    .then(() => console.log(`Fini rodando via Passenger na porta ${porta}`));
+} else {
+  app.listen({ port: porta, host: "0.0.0.0" })
+    .then(() => console.log(`Fini rodando na porta ${porta}`));
+}

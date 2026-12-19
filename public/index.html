@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow, noarchive">
 <title>Fini</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#070914">
@@ -929,6 +930,60 @@
   .secao.ativa { animation: secaoIn .35s cubic-bezier(.2,.8,.2,1); }
   @keyframes secaoIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
+  /* ===== Tela de Login (Autenticação) ===== */
+  body.auth-locked .layout,
+  body.auth-locked .bottom-nav,
+  body.auth-locked .modal-fundo { display: none !important; }
+  .auth-overlay {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: #0f1116; padding: 20px;
+    align-items: center; justify-content: center;
+  }
+  .auth-overlay.aberto { display: flex; }
+  .auth-card {
+    width: 100%; max-width: 400px;
+    background: #171a22; border: 1px solid rgba(255,255,255,.09);
+    border-radius: 18px; padding: 30px 28px;
+    box-shadow: 0 24px 60px -18px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .auth-topo { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .auth-topo h2 { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+  .auth-sub { font-size: 13px; color: var(--texto2); margin-bottom: 22px; }
+  .auth-field { margin-bottom: 14px; }
+  .auth-field label { display: block; font-size: 12px; font-weight: 600; color: var(--texto2); margin-bottom: 6px; }
+  .auth-input-wrap { position: relative; }
+  .auth-field input[type="email"],
+  .auth-field input[type="password"],
+  .auth-field input[type="text"] {
+    width: 100%; background: #12151c; color: var(--texto);
+    border: 1px solid rgba(255,255,255,.11); border-radius: 10px;
+    padding: 11px 13px; font-size: 14px; font-family: inherit;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .auth-field input:focus {
+    outline: none; border-color: rgba(129,140,248,.75);
+    box-shadow: 0 0 0 3px rgba(91,110,245,.18);
+  }
+  .auth-eye {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    color: var(--texto2); padding: 6px; border-radius: 8px; cursor: pointer;
+  }
+  .auth-eye:hover { color: #fff; background: rgba(255,255,255,.06) !important; }
+  .auth-check {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; color: var(--texto2); margin: 6px 0 18px; cursor: pointer;
+  }
+  .auth-check input { width: auto; accent-color: var(--acento-1); }
+  .auth-erro {
+    display: none; margin-bottom: 14px; padding: 10px 12px;
+    border-radius: 10px; font-size: 12.5px; color: #fda4af;
+    background: rgba(251,113,133,.12); border: 1px solid rgba(251,113,133,.28);
+  }
+  .auth-erro.visivel { display: block; }
+  .auth-submit { width: 100%; padding: 11px 16px; font-size: 14px; font-weight: 600; justify-content: center; }
+  .auth-rodape { margin-top: 16px; text-align: center; font-size: 11.5px; color: var(--texto3); }
+
   /* ===== Mobile ===== */
   @media (max-width: 900px) {
     .sidebar {
@@ -955,7 +1010,51 @@
   }
 </style>
 </head>
-<body>
+<body class="auth-locked">
+<div class="auth-overlay" id="authOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitulo">
+  <form class="auth-card" id="formAuthLogin" autocomplete="on">
+    <div class="auth-topo">
+      <svg viewBox="0 0 64 64" width="38" height="38" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fini">
+        <defs>
+          <linearGradient id="finiAuthLogoGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#34d399"/>
+            <stop offset="1" stop-color="#22d3ee"/>
+          </linearGradient>
+        </defs>
+        <rect x="3" y="3" width="58" height="58" rx="20" fill="url(#finiAuthLogoGrad)"/>
+        <g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 28,17 L 28,47"/>
+          <path d="M 19,22 L 45,22"/>
+          <path d="M 19,33 L 36,33"/>
+        </g>
+      </svg>
+      <div>
+        <h2 id="authTitulo">Fini</h2>
+      </div>
+    </div>
+    <div class="auth-sub">Acesso protegido. Informe suas credenciais para continuar.</div>
+    <div class="auth-erro" id="authErro"></div>
+    <div class="auth-field">
+      <label for="authEmail">E-mail</label>
+      <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="seu@email.com" required>
+    </div>
+    <div class="auth-field">
+      <label for="authSenha">Senha</label>
+      <div class="auth-input-wrap">
+        <input type="password" id="authSenha" name="password" autocomplete="current-password" placeholder="••••••••" style="padding-right:42px" required>
+        <button type="button" class="auth-eye" id="btnAuthVerSenha" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </div>
+    <label class="auth-check">
+      <input type="checkbox" id="authManter" checked>
+      <span>Manter conectado por 14 dias</span>
+    </label>
+    <button type="submit" class="auth-submit" id="btnAuthEntrar">Entrar</button>
+    <div class="auth-rodape">Sessão segura · Cookie HttpOnly</div>
+  </form>
+</div>
 <div class="layout">
   <aside class="sidebar">
     <div class="logo">
@@ -1028,6 +1127,10 @@
           <span id="btnSyncTxt">Sincronizar agora</span>
         </button>
         <div class="perfil"><div class="avatar" id="perfilInicial">U</div><div class="pnome" id="perfilNome">Usuário</div></div>
+        <button type="button" class="btn-sec" id="btnLogout" title="Encerrar sessão" style="display:none;align-items:center;gap:6px;padding:8px 12px">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          <span>Sair</span>
+        </button>
       </div>
     </header>
 
@@ -4497,7 +4600,100 @@ document.getElementById("btnSync").addEventListener("click", async () => {
   }
 });
 
-carregarVisao();
+// ===== Autenticação & Proteção de Sessão =====
+let authAtivo = false;
+const origFetch = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  const res = await origFetch(input, init);
+  const urlStr = typeof input === "string" ? input : (input && input.url) || "";
+  if (res.status === 401 && urlStr.includes("/api/") && !urlStr.includes("/api/auth/")) {
+    mostrarTelaLogin("Sua sessão expirou. Faça login novamente.");
+  }
+  return res;
+};
+
+function mostrarTelaLogin(msgErro = "") {
+  document.body.classList.add("auth-locked");
+  document.getElementById("authOverlay").classList.add("aberto");
+  const errEl = document.getElementById("authErro");
+  if (msgErro) {
+    errEl.textContent = msgErro;
+    errEl.classList.add("visivel");
+  } else {
+    errEl.textContent = "";
+    errEl.classList.remove("visivel");
+  }
+  setTimeout(() => document.getElementById("authEmail")?.focus(), 60);
+}
+
+function esconderTelaLogin() {
+  document.body.classList.remove("auth-locked");
+  document.getElementById("authOverlay").classList.remove("aberto");
+  document.getElementById("btnLogout").style.display = authAtivo ? "inline-flex" : "none";
+}
+
+document.getElementById("btnAuthVerSenha").addEventListener("click", () => {
+  const inp = document.getElementById("authSenha");
+  inp.type = inp.type === "password" ? "text" : "password";
+});
+
+document.getElementById("formAuthLogin").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("btnAuthEntrar");
+  const errEl = document.getElementById("authErro");
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authSenha").value;
+  const remember = document.getElementById("authManter").checked;
+
+  errEl.classList.remove("visivel");
+  btn.disabled = true;
+  btn.textContent = "Entrando…";
+  try {
+    const r = await origFetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, remember }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      throw new Error(data.error || "Falha ao autenticar.");
+    }
+    document.getElementById("authSenha").value = "";
+    esconderTelaLogin();
+    await carregarVisao();
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Entrar";
+  }
+});
+
+document.getElementById("btnLogout").addEventListener("click", async () => {
+  try {
+    await origFetch("/api/auth/logout", { method: "POST" });
+  } finally {
+    location.reload();
+  }
+});
+
+async function bootApp() {
+  try {
+    const st = await origFetch("/api/auth/status").then(r => r.json());
+    authAtivo = Boolean(st.authEnabled);
+    if (st.authEnabled && !st.authenticated) {
+      mostrarTelaLogin("");
+      return;
+    }
+    esconderTelaLogin();
+    await carregarVisao();
+  } catch {
+    mostrarTelaLogin("Não foi possível verificar a sessão. Recarregue a página.");
+  }
+}
+
+bootApp();
 </script>
 </body>
 </html>
