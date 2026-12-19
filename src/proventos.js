@@ -34,6 +34,9 @@ function extrairCotasOpcional(upper) {
   if ((m = upper.match(/\bS\/\s*([\d.,]+)/))) return parseNumeroBR(m[1]);
   if ((m = upper.match(/([\d.,]+)\s*COTAS?\b/))) return parseNumeroBR(m[1]);
   if ((m = upper.match(/QTD\.?\s*:?\s*([\d.,]+)/))) return parseNumeroBR(m[1]);
+  if ((m = upper.match(/(?:DIVIDENDOS?|RENDIMENTOS?|JUROS\s+S\/?\s*CAPITAL|JCP|JSCP|AMORTIZACAO)\s+([\d.,]+)\s+[A-Z]{4}(?:11|12|3[1-59]|[3-8])F?\b/))) {
+    return parseNumeroBR(m[1]);
+  }
   return null;
 }
 
@@ -206,6 +209,11 @@ function registerProventos(app, carteiraHelpers = {}) {
         (tx_id, ativo, classe, tipo, valor, cotas_base, valor_por_cota, data_pagamento, mes_ano, origem, descricao)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pluggy', ?)
     `);
+    const updCotas = db.prepare(`
+      UPDATE inv_proventos
+      SET cotas_base = ?, valor_por_cota = ?
+      WHERE tx_id = ? AND origem = 'pluggy' AND cotas_base IS NULL
+    `);
 
     let inseridos = 0;
     db.exec("BEGIN");
@@ -231,7 +239,11 @@ function registerProventos(app, carteiraHelpers = {}) {
           mesAno,
           tx.description || null
         );
-        if (r.changes > 0) inseridos++;
+        if (r.changes > 0) {
+          inseridos++;
+        } else if (parsed.cotas_base) {
+          updCotas.run(parsed.cotas_base, vpc, tx.id);
+        }
       }
       db.exec("COMMIT");
     } catch (err) {

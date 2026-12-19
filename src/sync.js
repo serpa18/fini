@@ -86,8 +86,26 @@ function isInternalInvestmentMovement(texto) {
   return (
     texto.includes("aplicacao fundo") ||
     texto.includes("aplicacao rdb") ||
+    texto.includes("aplicacao - cdb") ||
+    texto.includes("aplicacao cdb") ||
+    texto.includes("aplicacao - lci") ||
+    texto.includes("aplicacao lci") ||
+    texto.includes("aplicacao - lca") ||
+    texto.includes("aplicacao lca") ||
+    texto.includes("aplicacao tesouro") ||
+    texto.includes("aplicacao - tesouro") ||
     texto.includes("resgate fundo") ||
     texto.includes("resgate rdb") ||
+    texto.includes("resgate - cdb") ||
+    texto.includes("resgate cdb") ||
+    texto.includes("resgate - lci") ||
+    texto.includes("resgate lci") ||
+    texto.includes("resgate - lca") ||
+    texto.includes("resgate lca") ||
+    texto.includes("resgate tesouro") ||
+    texto.includes("resgate - tesouro") ||
+    texto.includes("debito b3") ||
+    texto.includes("nota bov") ||
     texto.includes("transferencia recebida da conta investimento") ||
     texto.includes("transferencia enviada para a conta digital") ||
     texto.includes("entre contas") ||
@@ -200,7 +218,7 @@ function carregarContextoRegras(db) {
 // Corrige lançamentos já salvos em versões anteriores (ex.: Pagamento recebido no cartão como 'Outros')
 function aplicarCorrecaoHistoricaCategorias(db) {
   try {
-    const ja = db.prepare("SELECT value FROM meta WHERE key = 'fix_transfer_cats_v2'").get();
+    const ja = db.prepare("SELECT value FROM meta WHERE key = 'fix_transfer_cats_v3'").get();
     if (ja) return 0;
 
     const rows = db.prepare(`
@@ -223,7 +241,7 @@ function aplicarCorrecaoHistoricaCategorias(db) {
           corrigidos++;
         }
       }
-      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('fix_transfer_cats_v2', ?)").run(new Date().toISOString());
+      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('fix_transfer_cats_v3', ?)").run(new Date().toISOString());
       db.exec("COMMIT");
     } catch (err) {
       try { db.exec("ROLLBACK"); } catch (_) {}
