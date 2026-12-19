@@ -9,67 +9,7 @@
 //   valor vigente = pontual do mês > último reajuste <= mês > valor base
 // ============================================================
 
-module.exports = function registerCobrancas(app, db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS cob_clientes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      nome TEXT NOT NULL,
-      tipo_cobranca TEXT NOT NULL DEFAULT 'contrato',
-      valor_mensal REAL NOT NULL DEFAULT 0,
-      dia_cobranca INTEGER NOT NULL DEFAULT 1,
-      mes_inicio TEXT,
-      data_vencimento TEXT,
-      observacoes TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
-      updated_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS cob_pagamentos (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      cliente_id INTEGER NOT NULL,
-      mes TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pendente',
-      pago_em TEXT,
-      UNIQUE(cliente_id, mes)
-    );
-    CREATE TABLE IF NOT EXISTS cob_ajustes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      cliente_id INTEGER NOT NULL,
-      valor REAL NOT NULL,
-      motivo TEXT,
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS cob_valores (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      cliente_id INTEGER NOT NULL,
-      mes TEXT NOT NULL,
-      valor REAL NOT NULL,
-      tipo TEXT NOT NULL DEFAULT 'pontual',
-      motivo TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
-      UNIQUE(cliente_id, mes, tipo)
-    );
-    CREATE TABLE IF NOT EXISTS cob_extras (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      cliente_id INTEGER NOT NULL,
-      mes TEXT NOT NULL,
-      descricao TEXT,
-      valor REAL NOT NULL,
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS cob_exclusoes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      cliente_id INTEGER NOT NULL,
-      mes TEXT NOT NULL,
-      created_at TEXT DEFAULT (datetime('now')),
-      UNIQUE(cliente_id, mes)
-    );
-  `);
-
-  try { db.exec(`ALTER TABLE cob_clientes ADD COLUMN tipo_cobranca TEXT NOT NULL DEFAULT 'contrato'`); } catch (e) {}
-  try { db.exec(`ALTER TABLE cob_clientes ADD COLUMN mes_inicio TEXT`); } catch (e) {}
-  try { db.exec(`ALTER TABLE cob_ajustes ADD COLUMN mes TEXT`); } catch (e) {}
-  try { db.exec(`ALTER TABLE cob_ajustes ADD COLUMN tipo TEXT`); } catch (e) {}
-
+module.exports = function registerCobrancas(app) {
   // ===== Helpers =====
 
   const mesAtualStr = () => {
@@ -109,12 +49,12 @@ module.exports = function registerCobrancas(app, db) {
     return null;
   }
 
-  function exclusoesSet() {
+  function exclusoesSet(db) {
     const rows = db.prepare(`SELECT cliente_id, mes FROM cob_exclusoes`).all();
     return new Set(rows.map((r) => `${r.cliente_id}:${r.mes}`));
   }
 
-  function pagamentosRegistradosSet() {
+  function pagamentosRegistradosSet(db) {
     const rows = db.prepare(`SELECT cliente_id, mes FROM cob_pagamentos WHERE status = 'pago'`).all();
     return new Set(rows.map((r) => `${r.cliente_id}:${r.mes}`));
   }
@@ -152,14 +92,14 @@ module.exports = function registerCobrancas(app, db) {
     return true;
   }
 
-  function overridesDoCliente(clienteId) {
+  function overridesDoCliente(db, clienteId) {
     return db.prepare(`
       SELECT mes, valor, tipo FROM cob_valores
       WHERE cliente_id = ? ORDER BY mes ASC
     `).all(clienteId);
   }
 
-  function overridesDeTodos() {
+  function overridesDeTodos(db) {
     const linhas = db.prepare(`
       SELECT cliente_id, mes, valor, tipo FROM cob_valores ORDER BY mes ASC
     `).all();
@@ -184,7 +124,7 @@ module.exports = function registerCobrancas(app, db) {
   }
 
   // Total de extras e descontos por cliente/mês: mapa[cliente_id][mes] = { total, positivos, descontos, qtd }
-  function extrasDeTodos() {
+  function extrasDeTodos(db) {
     const linhas = db.prepare(`
       SELECT cliente_id, mes,
              SUM(valor) AS total,
@@ -208,7 +148,8 @@ module.exports = function registerCobrancas(app, db) {
 
   // ===== CLIENTES =====
 
-  app.get("/api/cobrancas/clientes", async () => {
+  app.get("/api/cobrancas/clientes", async (req) => {
+    const db = req.userDb;
     return db.prepare(`
       SELECT id, nome, tipo_cobranca, valor_mensal, dia_cobranca, mes_inicio, data_vencimento, observacoes, created_at
       FROM cob_clientes ORDER BY nome COLLATE NOCASE
@@ -216,6 +157,7 @@ module.exports = function registerCobrancas(app, db) {
   });
 
   app.post("/api/cobrancas/clientes", async (req, reply) => {
+    const db = req.userDb;
     const b = req.body || {};
     const nome = String(b.nome || "").trim();
     const tipoCobranca = b.tipo_cobranca === "avulso" ? "avulso" : "contrato";
@@ -245,6 +187,7 @@ module.exports = function registerCobrancas(app, db) {
   });
 
   app.put("/api/cobrancas/clientes/:id", async (req, reply) => {
+    const db = req.userDb;
     const id = Number(req.params.id);
     const atual = db.prepare(`SELECT * FROM cob_clientes WHERE id = ?`).get(id);
     if (!atual) return reply.code(404).send({ error: "cliente não encontrado" });
@@ -284,7 +227,7 @@ module.exports = function registerCobrancas(app, db) {
     return { ok: true };
   });
 
-  function excluirClienteCompleto(id) {
+  function excluirClienteCompleto(db, id) {
     db.prepare(`DELETE FROM cob_pagamentos WHERE cliente_id = ?`).run(id);
     db.prepare(`DELETE FROM cob_ajustes WHERE cliente_id = ?`).run(id);
     db.prepare(`DELETE FROM cob_valores WHERE cliente_id = ?`).run(id);
@@ -295,12 +238,13 @@ module.exports = function registerCobrancas(app, db) {
 
   app.delete("/api/cobrancas/clientes/:id", async (req) => {
     const id = Number(req.params.id);
-    excluirClienteCompleto(id);
+    excluirClienteCompleto(req.userDb, id);
     return { ok: true };
   });
 
   // Remove a cobrança apenas de um mês, encerra o contrato a partir daquele mês ou apaga tudo
   app.delete("/api/cobrancas/mes/:clienteId/:mes", async (req, reply) => {
+    const db = req.userDb;
     const clienteId = Number(req.params.clienteId);
     const mes = String(req.params.mes || "");
     const modo = String((req.query && req.query.modo) || "mes");
@@ -314,7 +258,7 @@ module.exports = function registerCobrancas(app, db) {
 
     // Se pediu exclusão completa ou se o cliente é avulso (só existe naquele mês)
     if (modo === "tudo" || cliente.tipo_cobranca === "avulso") {
-      excluirClienteCompleto(clienteId);
+      excluirClienteCompleto(db, clienteId);
       return { ok: true, acao: "excluido_completo" };
     }
 
@@ -324,7 +268,7 @@ module.exports = function registerCobrancas(app, db) {
       const inicio = mesInicioEfetivo(cliente);
       if (!ant || (inicio && ant < inicio)) {
         // Contrato não tinha meses anteriores válidos
-        excluirClienteCompleto(clienteId);
+        excluirClienteCompleto(db, clienteId);
         return { ok: true, acao: "excluido_completo" };
       }
       const dataFim = ultimoDiaDoMes(ant);
@@ -354,6 +298,7 @@ module.exports = function registerCobrancas(app, db) {
   // ===== VALORES DO CONTRATO POR MÊS =====
 
   app.post("/api/cobrancas/valores", async (req, reply) => {
+    const db = req.userDb;
     const b = req.body || {};
     const clienteId = Number(b.cliente_id);
     const mes = String(b.mes || "");
@@ -367,7 +312,7 @@ module.exports = function registerCobrancas(app, db) {
     const cliente = db.prepare(`SELECT * FROM cob_clientes WHERE id = ?`).get(clienteId);
     if (!cliente) return reply.code(404).send({ error: "cliente não encontrado" });
 
-    const overrides = overridesDoCliente(clienteId);
+    const overrides = overridesDoCliente(db, clienteId);
     const anterior = valorBaseNoMes(cliente, overrides, mes);
 
     db.prepare(`
@@ -388,6 +333,7 @@ module.exports = function registerCobrancas(app, db) {
   });
 
   app.delete("/api/cobrancas/valores/:clienteId/:mes", async (req, reply) => {
+    const db = req.userDb;
     const clienteId = Number(req.params.clienteId);
     const mes = String(req.params.mes || "");
     if (!clienteId || !/^\d{4}-\d{2}$/.test(mes)) {
@@ -400,6 +346,7 @@ module.exports = function registerCobrancas(app, db) {
   // ===== SERVIÇOS EXTRAS DO MÊS =====
 
   app.get("/api/cobrancas/extras", async (req) => {
+    const db = req.userDb;
     const clienteId = Number(req.query.cliente_id);
     const mes = String(req.query.mes || "");
     if (!clienteId || !/^\d{4}-\d{2}$/.test(mes)) return [];
@@ -411,6 +358,7 @@ module.exports = function registerCobrancas(app, db) {
   });
 
   app.post("/api/cobrancas/extras", async (req, reply) => {
+    const db = req.userDb;
     const b = req.body || {};
     const clienteId = Number(b.cliente_id);
     const mes = String(b.mes || "");
@@ -438,13 +386,14 @@ module.exports = function registerCobrancas(app, db) {
   });
 
   app.delete("/api/cobrancas/extras/:id", async (req) => {
-    db.prepare(`DELETE FROM cob_extras WHERE id = ?`).run(Number(req.params.id));
+    req.userDb.prepare(`DELETE FROM cob_extras WHERE id = ?`).run(Number(req.params.id));
     return { ok: true };
   });
 
   // ===== STATUS DE PAGAMENTO =====
 
   app.get("/api/cobrancas/status", async (req) => {
+    const db = req.userDb;
     const mes = String(req.query.mes || "");
     if (!/^\d{4}-\d{2}$/.test(mes)) return [];
 
@@ -453,11 +402,11 @@ module.exports = function registerCobrancas(app, db) {
     const porCliente = {};
     for (const r of regs) porCliente[r.cliente_id] = r;
 
-    const ovMapa = overridesDeTodos();
-    const exMapa = extrasDeTodos();
+    const ovMapa = overridesDeTodos(db);
+    const exMapa = extrasDeTodos(db);
     const ctx = {
-      exclusoes: exclusoesSet(),
-      pagosReg: pagamentosRegistradosSet(),
+      exclusoes: exclusoesSet(db),
+      pagosReg: pagamentosRegistradosSet(db),
       ovMapa,
       exMapa,
     };
@@ -510,6 +459,7 @@ module.exports = function registerCobrancas(app, db) {
   });
 
   app.post("/api/cobrancas/status", async (req, reply) => {
+    const db = req.userDb;
     const b = req.body || {};
     const clienteId = Number(b.cliente_id);
     const mes = String(b.mes || "");
@@ -529,14 +479,15 @@ module.exports = function registerCobrancas(app, db) {
   // ===== VISÃO GERAL DO ANO =====
 
   app.get("/api/cobrancas/resumo", async (req) => {
+    const db = req.userDb;
     const ano = parseInt(req.query.ano, 10) || new Date().getFullYear();
     const mesRefQuery = String(req.query.mes || "");
     const clientes = db.prepare(`SELECT * FROM cob_clientes`).all();
-    const ovMapa = overridesDeTodos();
-    const exMapa = extrasDeTodos();
+    const ovMapa = overridesDeTodos(db);
+    const exMapa = extrasDeTodos(db);
     const ctx = {
-      exclusoes: exclusoesSet(),
-      pagosReg: pagamentosRegistradosSet(),
+      exclusoes: exclusoesSet(db),
+      pagosReg: pagamentosRegistradosSet(db),
       ovMapa,
       exMapa,
     };
@@ -623,6 +574,7 @@ module.exports = function registerCobrancas(app, db) {
 
   // ===== LEGADO =====
   app.post("/api/cobrancas/clientes/:id/adicionar", async (req, reply) => {
+    const db = req.userDb;
     const id = Number(req.params.id);
     const b = req.body || {};
     const valor = Number(b.valor);

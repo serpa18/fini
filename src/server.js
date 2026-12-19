@@ -4,115 +4,187 @@ const Fastify = require("fastify");
 const cors = require("@fastify/cors");
 const cron = require("node-cron");
 const fastifyStatic = require("@fastify/static");
-const { sync, aplicarCorrecaoHistoricaCategorias } = require("./sync");
-const { monthly, ranking, assinaturas, insights, melhores, saldoTotal, transacoesRecentes, investimentos, investimentosPorInstituicao, faturas, syncInfo } = require("./analyze");
-const db = require("./db");
+
+const { createMasterStore } = require("./masterDb");
+const userDbManager = require("./userDb");
+const { syncUser, aplicarCorrecaoHistoricaCategorias } = require("./sync");
+const {
+  monthly,
+  ranking,
+  assinaturas,
+  insights,
+  melhores,
+  saldoTotal,
+  transacoesRecentes,
+  investimentos,
+  investimentosPorInstituicao,
+  faturas,
+  syncInfo,
+} = require("./analyze");
 const registerFeatures = require("./features");
 const registerCobrancas = require("./cobrancas");
 const registerCarteira = require("./carteira");
 const { registerProventos } = require("./proventos");
 const registerBackup = require("./backup");
 const registerAuth = require("./auth");
+const registerUsersRoutes = require("./usersRoutes");
 
-const app = Fastify({ trustProxy: true });
+function createApp({ autoSyncOnBoot = true, enableCron = true } = {}) {
+  const app = Fastify({ trustProxy: true });
+  const masterStore = createMasterStore();
 
-const corsOrigins = (process.env.CORS_ORIGINS || "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
-app.register(cors, {
-  origin: corsOrigins.length ? corsOrigins : false,
-  credentials: true,
-});
+  // Migração automática e idempotente do banco legado (fini.db) + credenciais do .env
+  masterStore.migrarLegadoSeNecessario();
 
-// ===== Segurança e Autenticação (protege TODAS as rotas /api/* e downloads) =====
-registerAuth(app, db);
+  const corsOrigins = (process.env.CORS_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  app.register(cors, {
+    origin: corsOrigins.length ? corsOrigins : false,
+    credentials: true,
+  });
 
-app.register(fastifyStatic, {
-  root: path.join(__dirname, "..", "public"),
-});
+  // ===== Autenticação multi-usuário + injeção isolada de req.user / req.userDb =====
+  registerAuth(app, masterStore, userDbManager);
 
-app.get("/api/health", () => ({ ok: true }));
-app.get("/api/monthly", (req) => monthly(req.query.ano));
-app.get("/api/ranking/:mes", (req) => ranking(req.params.mes));
-app.get("/api/assinaturas", () => assinaturas());
-app.get("/api/insights", (req) => insights(req.query.mes));
-app.get("/api/melhores", () => melhores());
-app.get("/api/saldo", () => saldoTotal());
-app.get("/api/transactions", (req) => transacoesRecentes(Number(req.query.limit) || 8));
-app.get("/api/investimentos", () => investimentos());
-app.get("/api/investimentos/instituicoes", () => investimentosPorInstituicao());
-app.get("/api/faturas", () => faturas());
-app.get("/api/syncinfo", () => syncInfo());
-app.post("/api/sync", async () => {
-  await runSync(true);
-  return { ok: true };
-});
+  app.register(fastifyStatic, {
+    root: path.join(__dirname, "..", "public"),
+  });
 
-// ===== Perfil: nome e avatar por instância (variáveis de ambiente) =====
-app.get("/api/perfil", () => {
-  const nome = (process.env.APP_USER_NAME || "Usuário").trim();
-  return {
-    nome,
-    inicial: nome.charAt(0).toUpperCase() || "U",
-  };
-});
+  // ===== Rotas de leitura (sempre isoladas em req.userDb) =====
+  app.get("/api/health", () => ({ ok: true }));
+  app.get("/api/monthly", (req) => monthly(req.userDb, req.query.ano));
+  app.get("/api/ranking/:mes", (req) => ranking(req.userDb, req.params.mes));
+  app.get("/api/assinaturas", (req) => assinaturas(req.userDb));
+  app.get("/api/insights", (req) => insights(req.userDb, req.query.mes));
+  app.get("/api/melhores", (req) => melhores(req.userDb));
+  app.get("/api/saldo", (req) => saldoTotal(req.userDb));
+  app.get("/api/transactions", (req) => transacoesRecentes(req.userDb, Number(req.query.limit) || 8));
+  app.get("/api/investimentos", (req) => investimentos(req.userDb));
+  app.get("/api/investimentos/instituicoes", (req) => investimentosPorInstituicao(req.userDb));
+  app.get("/api/faturas", (req) => faturas(req.userDb));
+  app.get("/api/syncinfo", (req) => syncInfo(req.userDb));
 
-// Migração idempotente única de categorias antigas (cartão / transferências internas)
-aplicarCorrecaoHistoricaCategorias();
+  // ===== Perfil do usuário autenticado =====
+  app.get("/api/perfil", (req) => {
+    const u = req.user;
+    const nome = (u && u.name ? u.name : "Usuário").trim();
+    return {
+      id: u.id,
+      nome,
+      email: u.email,
+      role: u.role,
+      onboardingCompleted: Boolean(u.onboarding_completed),
+      providerType: u.provider_type || "none",
+      inicial: nome.charAt(0).toUpperCase() || "U",
+    };
+  });
 
-// ===== Features: orçamento por categoria + histórico de patrimônio + regras manuais =====
-const registrarSnapshot = registerFeatures(app, db, { saldoTotal, investimentos });
+  // ===== Módulos de negócio (todos usam req.userDb) =====
+  const registrarSnapshot = registerFeatures(app, { saldoTotal, investimentos });
+  registerCobrancas(app);
+  const carteira = registerCarteira(app);
+  const proventos = registerProventos(app, carteira);
+  const backup = registerBackup(app, masterStore, userDbManager, carteira);
 
-// ===== Cobranças: aba independente de controle de clientes =====
-registerCobrancas(app, db);
+  // ===== Sincronização isolada por usuário (sem bloqueio global) =====
+  const syncEmAndamento = new Set();
 
-// ===== Carteira: operações (compra/venda), preço médio e simulador de venda =====
-const carteira = registerCarteira(app, db);
+  async function runSyncForUser(userId, forcar = false) {
+    if (syncEmAndamento.has(userId)) {
+      return { skipped: true, reason: "Sincronização já em andamento." };
+    }
+    const user = masterStore.findUserById(userId);
+    if (!user || !user.active) {
+      return { skipped: true, reason: "Usuário inativo ou não encontrado." };
+    }
+    const provType = user.provider_type || "none";
+    if (provType !== "pluggy") {
+      return { skipped: true, reason: "Conta configurada sem conexão bancária automática." };
+    }
+    const pluggyConfig = masterStore.getUserProviderConfig(user);
+    if (!pluggyConfig || !pluggyConfig.clientId || !pluggyConfig.clientSecret) {
+      return { skipped: true, reason: "Credenciais Pluggy não configuradas." };
+    }
 
-// ===== Proventos: dividendos, FIIs, JCP e aluguel BTC =====
-const proventos = registerProventos(app, db, carteira);
+    syncEmAndamento.add(userId);
+    try {
+      const db = userDbManager.getUserDb(userId);
+      aplicarCorrecaoHistoricaCategorias(db);
 
-// ===== Backup em 2 ambientes (HD Local + Google Drive) e Exportação CSV =====
-const backup = registerBackup(app, db, carteira);
+      let deveSincronizar = forcar;
+      if (!deveSincronizar) {
+        const lastRaw = db.prepare("SELECT value FROM meta WHERE key = 'last_sync_at'").get()?.value;
+        if (!lastRaw) {
+          deveSincronizar = true;
+        } else {
+          const decorridoMs = Date.now() - new Date(lastRaw).getTime();
+          deveSincronizar = !Number.isFinite(decorridoMs) || decorridoMs > 15 * 60 * 1000;
+        }
+      }
 
-let syncEmAndamento = false;
+      if (!deveSincronizar) return { skipped: true, reason: "Sincronizado recentemente." };
 
-async function runSync(forcar = false) {
-  if (syncEmAndamento) return;
-  syncEmAndamento = true;
-  try {
-    let deveSincronizar = forcar;
-    if (!deveSincronizar) {
-      const lastRaw = db.prepare("SELECT value FROM meta WHERE key = 'last_sync_at'").get()?.value;
-      if (!lastRaw) {
-        deveSincronizar = true;
-      } else {
-        const decorridoMs = Date.now() - new Date(lastRaw).getTime();
-        deveSincronizar = !Number.isFinite(decorridoMs) || decorridoMs > 15 * 60 * 1000;
+      const res = await syncUser(db, pluggyConfig);
+      proventos.importarDeTransacoes(db);
+      await registrarSnapshot(db);
+      return res;
+    } catch (err) {
+      console.error(`[Sync ${userId}] Erro:`, err.message);
+      return { skipped: false, error: err.message };
+    } finally {
+      syncEmAndamento.delete(userId);
+    }
+  }
+
+  async function runSyncAllUsers(forcar = false) {
+    const users = masterStore.listUsers().filter((u) => u.active);
+    for (const u of users) {
+      if ((u.provider_type || "none") === "pluggy") {
+        await runSyncForUser(u.id, forcar);
       }
     }
-    if (deveSincronizar) {
-      await sync();
-      proventos.importarDeTransacoes();
-      await registrarSnapshot(); // grava o snapshot de patrimônio após cada sync
-    }
-  } catch (err) {
-    console.error("Erro na sincronização:", err.message);
-  } finally {
-    syncEmAndamento = false;
+    await backup.executarBackupAutomaticoServidor();
   }
-  await backup.executarBackupAutomatico();
+
+  app.post("/api/sync", async (req, reply) => {
+    const res = await runSyncForUser(req.user.id, true);
+    if (res && res.error) {
+      return reply.code(502).send({ ok: false, error: res.error });
+    }
+    return { ok: true, ...res };
+  });
+
+  // ===== Rotas de configurações do usuário e administração =====
+  registerUsersRoutes(app, masterStore, userDbManager, { runSyncForUser });
+
+  // Encerramento limpo
+  app.addHook("onClose", async () => {
+    userDbManager.closeAllUserDbs();
+    masterStore.close();
+  });
+
+  if (autoSyncOnBoot) {
+    runSyncAllUsers(false);
+  }
+  if (enableCron) {
+    cron.schedule("0 3 * * *", () => runSyncAllUsers(true));
+  }
+
+  return { app, masterStore, userDbManager, runSyncForUser, runSyncAllUsers, backup };
 }
 
-runSync(false);
-cron.schedule("0 3 * * *", () => runSync(true));
-
-const porta = Number(process.env.PORT) || 8181;
-if (typeof PhusionPassenger !== "undefined") {
-  app.listen({ port: porta })
-    .then(() => console.log(`Fini rodando via Passenger na porta ${porta}`));
-} else {
-  app.listen({ port: porta, host: "0.0.0.0" })
-    .then(() => console.log(`Fini rodando na porta ${porta}`));
+if (require.main === module) {
+  const { app } = createApp({ autoSyncOnBoot: true, enableCron: true });
+  const porta = Number(process.env.PORT) || 8181;
+  if (typeof PhusionPassenger !== "undefined") {
+    app.listen({ port: porta })
+      .then(() => console.log(`Fini multi-usuário rodando via Passenger na porta ${porta}`));
+  } else {
+    app.listen({ port: porta, host: "0.0.0.0" })
+      .then(() => console.log(`Fini multi-usuário rodando na porta ${porta}`));
+  }
 }
+
+module.exports = { createApp };

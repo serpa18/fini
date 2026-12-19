@@ -81,29 +81,8 @@ function extrairProventoDeTransacao(tx, knownTickers = []) {
   return null;
 }
 
-function registerProventos(app, db, carteiraHelpers = {}) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS inv_proventos (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      tx_id TEXT UNIQUE,
-      ativo TEXT NOT NULL,
-      classe TEXT NOT NULL,
-      tipo TEXT NOT NULL DEFAULT 'Dividendo',
-      valor REAL NOT NULL,
-      cotas_base REAL,
-      valor_por_cota REAL,
-      data_pagamento TEXT NOT NULL,
-      mes_ano TEXT NOT NULL,
-      origem TEXT NOT NULL DEFAULT 'manual',
-      descricao TEXT,
-      created_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS inv_proventos_ignorados (
-      tx_id TEXT PRIMARY KEY
-    );
-  `);
-
-  function obterTickersConhecidos() {
+function registerProventos(app, carteiraHelpers = {}) {
+  function obterTickersConhecidos(db) {
     const set = new Set();
     try {
       db.prepare("SELECT DISTINCT ativo FROM inv_operacoes").all().forEach((r) => {
@@ -119,8 +98,8 @@ function registerProventos(app, db, carteiraHelpers = {}) {
     return [...set];
   }
 
-  function importarDeTransacoes() {
-    const knownTickers = obterTickersConhecidos();
+  function importarDeTransacoes(db) {
+    const knownTickers = obterTickersConhecidos(db);
     const ignorados = new Set(
       db.prepare("SELECT tx_id FROM inv_proventos_ignorados").all().map((r) => r.tx_id)
     );
@@ -168,10 +147,7 @@ function registerProventos(app, db, carteiraHelpers = {}) {
     return inseridos;
   }
 
-  // Importa automaticamente ao subir o servidor
-  importarDeTransacoes();
-
-  function calcularProventos(anoFiltro = null) {
+  function calcularProventos(db, anoFiltro = null) {
     const todos = db.prepare(`
       SELECT * FROM inv_proventos
       ORDER BY data_pagamento DESC, id DESC
@@ -188,7 +164,7 @@ function registerProventos(app, db, carteiraHelpers = {}) {
     let custoTotalCarteira = 0;
     if (typeof carteiraHelpers.calcularCarteira === "function") {
       try {
-        const cart = carteiraHelpers.calcularCarteira(true);
+        const cart = carteiraHelpers.calcularCarteira(db, true);
         posicoes = cart.posicoes || [];
         custoTotalCarteira = cart.resumo?.custoTotalCarteira || 0;
       } catch (_) {}
@@ -306,7 +282,7 @@ function registerProventos(app, db, carteiraHelpers = {}) {
     };
   }
 
-  function mapaTotalPorAtivo() {
+  function mapaTotalPorAtivo(db) {
     const rows = db.prepare("SELECT UPPER(ativo) AS k, SUM(valor) AS total FROM inv_proventos GROUP BY k").all();
     const m = {};
     for (const r of rows) m[r.k] = r.total || 0;
@@ -315,17 +291,18 @@ function registerProventos(app, db, carteiraHelpers = {}) {
 
   // GET /api/proventos?ano=todos|2026
   app.get("/api/proventos", async (req) => {
-    return calcularProventos(req.query.ano || "todos");
+    return calcularProventos(req.userDb, req.query.ano || "todos");
   });
 
   // POST /api/proventos/sincronizar -> re-escaneia transactions do Pluggy
-  app.post("/api/proventos/sincronizar", async () => {
-    const novos = importarDeTransacoes();
+  app.post("/api/proventos/sincronizar", async (req) => {
+    const novos = importarDeTransacoes(req.userDb);
     return { ok: true, novos };
   });
 
   // POST /api/proventos -> cria provento manual
   app.post("/api/proventos", async (req, reply) => {
+    const db = req.userDb;
     const body = req.body || {};
     const rawAtivo = String(body.ativo || "").trim();
     const valor = Number(body.valor);
@@ -355,6 +332,7 @@ function registerProventos(app, db, carteiraHelpers = {}) {
 
   // PUT /api/proventos/:id -> edita provento
   app.put("/api/proventos/:id", async (req, reply) => {
+    const db = req.userDb;
     const id = Number(req.params.id);
     const atual = db.prepare("SELECT * FROM inv_proventos WHERE id = ?").get(id);
     if (!atual) return reply.code(404).send({ error: "Provento não encontrado." });
@@ -389,6 +367,7 @@ function registerProventos(app, db, carteiraHelpers = {}) {
 
   // DELETE /api/proventos/:id -> exclui provento (e se veio do Pluggy, evita re-importar)
   app.delete("/api/proventos/:id", async (req) => {
+    const db = req.userDb;
     const id = Number(req.params.id);
     const atual = db.prepare("SELECT tx_id FROM inv_proventos WHERE id = ?").get(id);
     if (atual && atual.tx_id) {

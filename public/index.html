@@ -1040,10 +1040,11 @@
       width: 100%; display: flex; flex-wrap: nowrap;
       align-items: center; gap: 8px; justify-content: flex-start;
     }
-    #btnPrivacidade, #btnBackupExport, #btnLogout {
-      width: 44px; height: 44px; min-width: 44px; padding: 0 !important;
+    #btnPrivacidade, #btnBackupExport, #btnConfigMobile, #btnLogout {
+      width: 42px; height: 42px; min-width: 42px; padding: 0 !important;
       justify-content: center; flex-shrink: 0;
     }
+    #btnConfigMobile { display: inline-flex !important; }
     #btnBackupExport span, #btnLogout span { display: none; }
     #btnSync {
       flex: 1; height: 44px; min-width: 0;
@@ -1087,11 +1088,93 @@
   @media (display-mode: standalone) {
     .sidebar { padding-top: calc(10px + env(safe-area-inset-top)) !important; }
   }
+
+  /* ===== Multi-usuário: Cadastro por Convite, Onboarding & Configurações ===== */
+  .perfil { cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+  .perfil:hover { border-color: rgba(255,246,232,.35); background: #141414; }
+  #btnConfigMobile { display: none; }
+  .auth-toggle-link {
+    display: inline-block; margin-top: 14px; background: none; border: 0; padding: 4px 6px;
+    color: var(--glow, #FFF6E8); font-size: 12.5px; font-weight: 500; cursor: pointer;
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+  .auth-toggle-link:hover { color: #FFFFFF; }
+  .auth-ok {
+    display: none; margin-bottom: 14px; padding: 10px 12px;
+    border-radius: 10px; font-size: 12.5px; color: #34d399;
+    background: rgba(52,211,153,.10); border: 1px solid rgba(52,211,153,.28);
+  }
+  .auth-ok.visivel { display: block; }
+  .onb-overlay {
+    display: none; position: fixed; inset: 0; z-index: 950;
+    background: rgba(0,0,0,.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 20px; overflow-y: auto; align-items: center; justify-content: center;
+  }
+  .onb-overlay.aberto { display: flex; }
+  .onb-card {
+    width: 100%; max-width: 600px; background: #0A0A0A;
+    border: 1px solid rgba(255,255,255,.12);
+    border-top: 1px solid rgba(255,246,232,.35);
+    border-radius: 20px; padding: 28px; color: #FFFFFF;
+    margin: auto;
+  }
+  .onb-card h2 { margin: 0 0 6px; font-family: Montserrat, Inter, sans-serif; font-size: 22px; }
+  .onb-sub { font-size: 13.5px; color: #A8A8A8; margin-bottom: 20px; line-height: 1.5; }
+  .onb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 640px) { .onb-grid { grid-template-columns: 1fr; } .onb-card { padding: 20px; } }
+  .onb-opt {
+    text-align: left; padding: 18px; border-radius: 14px; cursor: pointer;
+    background: #111111; border: 1px solid rgba(255,255,255,.12); color: #FFFFFF;
+    display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, background .15s;
+  }
+  .onb-opt:hover { border-color: rgba(255,246,232,.45); background: #161616; }
+  .onb-opt .t { font-weight: 700; font-size: 14.5px; }
+  .onb-opt .d { font-size: 12.5px; color: #A8A8A8; line-height: 1.45; }
+  .onb-opt .badge {
+    align-self: flex-start; font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
+    text-transform: uppercase; padding: 2px 8px; border-radius: 999px;
+    background: rgba(52,211,153,.14); color: #34d399; border: 1px solid rgba(52,211,153,.28);
+  }
+  .conn-steps {
+    background: #111111; border: 1px solid rgba(255,255,255,.08);
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px; color: #C4C4C4; line-height: 1.55;
+  }
+  .conn-steps summary { cursor: pointer; font-weight: 600; color: #FFF6E8; }
+  .conn-steps ol { margin: 8px 0 0 18px; padding: 0; }
+  .conn-steps a { color: #34d399; }
+  .conn-item-row { display: grid; grid-template-columns: 140px 1fr 38px; gap: 8px; margin-bottom: 8px; align-items: center; }
+  @media (max-width: 560px) { .conn-item-row { grid-template-columns: 1fr 38px; } .conn-item-row input:first-child { grid-column: 1 / -1; } }
+  .conn-field { margin-bottom: 12px; }
+  .conn-field label { display: block; font-size: 11.5px; font-weight: 600; color: #A8A8A8; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 5px; }
+  .conn-field input {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px;
+    background: #121212; border: 1px solid rgba(255,255,255,.14); color: #FFFFFF; font-size: 13px;
+  }
+  .conn-field input:focus { outline: none; border-color: rgba(255,246,232,.55); }
+  .conn-test-box { margin-top: 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; }
+  .conn-test-line { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.10); background: #111111; }
+  .conn-test-line.ok { border-color: rgba(52,211,153,.35); color: #34d399; background: rgba(52,211,153,.08); }
+  .conn-test-line.err { border-color: rgba(244,63,94,.35); color: #fb7185; background: rgba(244,63,94,.08); }
+  .cfg-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,.08); padding-bottom: 10px; margin-bottom: 16px; }
+  .cfg-tab {
+    background: #111111; border: 1px solid rgba(255,255,255,.10); color: #A8A8A8;
+    padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .cfg-tab.ativo { background: #FFFFFF; color: #000000; border-color: #FFFFFF; }
+  .cfg-pane { display: none; }
+  .cfg-pane.ativo { display: block; }
+  .adm-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  .adm-table th, .adm-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: middle; }
+  .adm-table th { font-size: 11px; color: #8A8A8A; text-transform: uppercase; letter-spacing: .04em; }
+  .adm-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .adm-badge.ok { background: rgba(52,211,153,.14); color: #34d399; }
+  .adm-badge.off { background: rgba(244,63,94,.14); color: #fb7185; }
+  .adm-badge.info { background: rgba(255,246,232,.12); color: #FFF6E8; }
 </style>
 </head>
 <body class="auth-locked">
 <div class="auth-overlay" id="authOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitulo">
-  <form class="auth-card" id="formAuthLogin" autocomplete="on">
+  <div class="auth-card">
     <div class="auth-topo">
       <svg viewBox="0 0 64 64" width="38" height="38" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fini">
         <defs>
@@ -1111,28 +1194,123 @@
         <h2 id="authTitulo">Fini</h2>
       </div>
     </div>
-    <div class="auth-sub">Acesso protegido. Informe suas credenciais para continuar.</div>
-    <div class="auth-erro" id="authErro"></div>
-    <div class="auth-field">
-      <label for="authEmail">E-mail</label>
-      <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="seu@email.com" required>
-    </div>
-    <div class="auth-field">
-      <label for="authSenha">Senha</label>
-      <div class="auth-input-wrap">
-        <input type="password" id="authSenha" name="password" autocomplete="current-password" placeholder="••••••••" style="padding-right:42px" required>
-        <button type="button" class="auth-eye" id="btnAuthVerSenha" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+
+    <!-- Formulário: Login -->
+    <form id="formAuthLogin" autocomplete="on">
+      <div class="auth-sub">Acesso protegido. Informe suas credenciais para continuar.</div>
+      <div class="auth-erro" id="authErro"></div>
+      <div class="auth-field">
+        <label for="authEmail">E-mail</label>
+        <input type="email" id="authEmail" name="email" autocomplete="username" placeholder="seu@email.com" required>
+      </div>
+      <div class="auth-field">
+        <label for="authSenha">Senha</label>
+        <div class="auth-input-wrap">
+          <input type="password" id="authSenha" name="password" autocomplete="current-password" placeholder="••••••••" style="padding-right:42px" required>
+          <button type="button" class="auth-eye" id="btnAuthVerSenha" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+      <label class="auth-check">
+        <input type="checkbox" id="authManter" checked>
+        <span>Manter conectado por 14 dias</span>
+      </label>
+      <button type="submit" class="auth-submit" id="btnAuthEntrar">Entrar</button>
+      <div class="auth-rodape">
+        <div>Sessão segura · Cookie HttpOnly · Dados isolados</div>
+        <button type="button" class="auth-toggle-link" id="btnIrCadastro">Tem um código de convite? Criar conta</button>
+      </div>
+    </form>
+
+    <!-- Formulário: Cadastro por Convite -->
+    <form id="formAuthRegister" autocomplete="off" style="display:none">
+      <div class="auth-sub">Crie sua conta isolada com um código de convite válido.</div>
+      <div class="auth-erro" id="regErro"></div>
+      <div class="auth-ok" id="regOk"></div>
+      <div class="auth-field">
+        <label for="regConvite">Código de convite</label>
+        <input type="text" id="regConvite" placeholder="FINI-XXXX-XXXX" style="text-transform:uppercase;letter-spacing:.06em;font-family:'JetBrains Mono',monospace" required>
+      </div>
+      <div class="auth-field">
+        <label for="regNome">Seu nome</label>
+        <input type="text" id="regNome" placeholder="Ex.: Maria Silva" required>
+      </div>
+      <div class="auth-field">
+        <label for="regEmail">E-mail</label>
+        <input type="email" id="regEmail" placeholder="voce@email.com" required>
+      </div>
+      <div class="auth-field">
+        <label for="regSenha">Senha (mín. 8 caracteres)</label>
+        <input type="password" id="regSenha" placeholder="••••••••" minlength="8" required>
+      </div>
+      <div class="auth-field">
+        <label for="regSenhaConf">Confirmar senha</label>
+        <input type="password" id="regSenhaConf" placeholder="••••••••" minlength="8" required>
+      </div>
+      <button type="submit" class="auth-submit" id="btnRegCriar">Criar minha conta</button>
+      <div class="auth-rodape">
+        <button type="button" class="auth-toggle-link" id="btnIrLogin">Já tenho conta? Voltar para o login</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Assistente de Primeiro Acesso (Onboarding) -->
+<div class="onb-overlay" id="onboardingOverlay" role="dialog" aria-modal="true">
+  <div class="onb-card">
+    <div id="onbStep1">
+      <h2 id="onbTitulo">Bem-vindo(a) ao Fini!</h2>
+      <div class="onb-sub">Seu espaço financeiro é 100% isolado e privado — ninguém mais consegue ver seus dados. Como você quer começar?</div>
+      <div class="onb-grid">
+        <button type="button" class="onb-opt" id="btnOnbEscolherPluggy">
+          <span class="badge">Recomendado</span>
+          <span class="t">Conectar via Meu Pluggy</span>
+          <span class="d">Sincronize automaticamente saldos, extratos, faturas e investimentos usando suas próprias chaves gratuitas.</span>
+        </button>
+        <button type="button" class="onb-opt" id="btnOnbEscolherSemBanco">
+          <span class="t">Começar sem banco agora</span>
+          <span class="d">Use Cobranças, Investimentos e lançamentos manuais. Você pode conectar um banco depois em Configurações.</span>
         </button>
       </div>
+      <div class="auth-erro" id="onbStep1Erro"></div>
     </div>
-    <label class="auth-check">
-      <input type="checkbox" id="authManter" checked>
-      <span>Manter conectado por 14 dias</span>
-    </label>
-    <button type="submit" class="auth-submit" id="btnAuthEntrar">Entrar</button>
-    <div class="auth-rodape">Sessão segura · Cookie HttpOnly</div>
-  </form>
+
+    <div id="onbStep2Pluggy" style="display:none">
+      <h2>Conectar Meu Pluggy</h2>
+      <div class="onb-sub">Suas credenciais ficam criptografadas (AES-256-GCM) exclusivamente para a sua conta.</div>
+      <details class="conn-steps" open>
+        <summary>Como pegar minhas chaves no Meu Pluggy (gratuito)</summary>
+        <ol>
+          <li>Acesse <a href="https://meu.pluggy.ai" target="_blank" rel="noopener">meu.pluggy.ai</a> e conecte seus bancos pessoais.</li>
+          <li>Copie o <strong>Client ID</strong> e o <strong>Client Secret</strong> no painel de desenvolvedor/integrações.</li>
+          <li>Copie o <strong>Item ID</strong> de cada banco conectado e adicione abaixo (ex.: Nubank, XP, Sicredi).</li>
+        </ol>
+      </details>
+      <div class="conn-field">
+        <label for="onbClientId">Client ID</label>
+        <input type="text" id="onbClientId" placeholder="Ex.: a0896a32-...">
+      </div>
+      <div class="conn-field">
+        <label for="onbClientSecret">Client Secret</label>
+        <input type="password" id="onbClientSecret" placeholder="Cole seu Client Secret">
+      </div>
+      <div class="conn-field">
+        <label>Bancos conectados (Nome + Item ID)</label>
+        <div id="onbItemsList"></div>
+        <button type="button" class="btn-sec" id="btnOnbAddItem" style="font-size:12px;padding:6px 12px">+ Adicionar banco</button>
+      </div>
+      <div class="conn-test-box" id="onbTestResult"></div>
+      <div class="auth-erro" id="onbStep2Erro"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;justify-content:space-between">
+        <button type="button" class="btn-sec" id="btnOnbVoltar">← Voltar</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn-sec" id="btnOnbTestar">Testar conexão</button>
+          <button type="button" id="btnOnbSalvar">Salvar e iniciar Fini</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 <div class="layout">
   <aside class="sidebar">
@@ -1208,7 +1386,10 @@
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           <span id="btnSyncTxt">Sincronizar</span>
         </button>
-        <div class="perfil"><div class="avatar" id="perfilInicial">U</div><div class="pnome" id="perfilNome">Usuário</div></div>
+        <button type="button" class="btn-sec btn-ico" id="btnConfigMobile" title="Configurações da conta e conexão" aria-label="Configurações">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        </button>
+        <div class="perfil" id="btnPerfilConfig" role="button" tabindex="0" title="Abrir configurações da conta, conexões e convites"><div class="avatar" id="perfilInicial">U</div><div class="pnome" id="perfilNome">Usuário</div></div>
         <button type="button" class="btn-sec" id="btnLogout" title="Encerrar sessão" aria-label="Sair" style="display:none;align-items:center;gap:6px;padding:8px 12px">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
           <span>Sair</span>
@@ -1854,6 +2035,125 @@
     </div>
     <div class="modal-acoes">
       <button class="btn-sec" id="bkpFechar">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Configurações (Conexão Pluggy, Perfil/Backup e Usuários & Convites Admin) -->
+<div class="modal-fundo" id="modalConfig">
+  <div class="modal" style="max-width:680px;max-height:90vh;overflow-y:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+      <h3 style="margin:0">Configurações</h3>
+      <button type="button" class="btn-sec" id="cfgFecharTop" style="padding:5px 10px;font-size:12px">Fechar</button>
+    </div>
+    <div class="cfg-tabs">
+      <button type="button" class="cfg-tab ativo" data-cfg-tab="conexao">Minha Conexão</button>
+      <button type="button" class="cfg-tab" data-cfg-tab="perfil">Perfil &amp; Backup</button>
+      <button type="button" class="cfg-tab" data-cfg-tab="admin" id="cfgTabAdmin" style="display:none">Usuários &amp; Convites</button>
+    </div>
+
+    <!-- Aba 1: Minha Conexão -->
+    <div class="cfg-pane ativo" id="cfgPaneConexao">
+      <div class="desc" style="margin-bottom:12px">Escolha como alimentar seu Fini. Credenciais ficam criptografadas apenas para a sua conta.</div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+        <button type="button" class="cfg-tab" id="cfgProvPluggy">Meu Pluggy</button>
+        <button type="button" class="cfg-tab" id="cfgProvNone">Sem banco (Manual)</button>
+      </div>
+      <div id="cfgPluggyForm">
+        <details class="conn-steps">
+          <summary>Passo a passo: onde pegar Client ID, Secret e Item ID</summary>
+          <ol>
+            <li>Entre em <a href="https://meu.pluggy.ai" target="_blank" rel="noopener">meu.pluggy.ai</a> e conecte seus bancos pessoais.</li>
+            <li>Copie o <strong>Client ID</strong> e o <strong>Client Secret</strong> da sua conta.</li>
+            <li>Adicione o <strong>Item ID</strong> de cada banco abaixo.</li>
+          </ol>
+        </details>
+        <div class="conn-field">
+          <label for="cfgClientId">Client ID</label>
+          <input type="text" id="cfgClientId" placeholder="Ex.: a0896a32-...">
+        </div>
+        <div class="conn-field">
+          <label for="cfgClientSecret">Client Secret <span id="cfgSecretHint" style="font-weight:400;text-transform:none;color:#34d399"></span></label>
+          <input type="password" id="cfgClientSecret" placeholder="Deixe em branco para manter o atual">
+        </div>
+        <div class="conn-field">
+          <label>Bancos (Nome + Item ID)</label>
+          <div id="cfgItemsList"></div>
+          <button type="button" class="btn-sec" id="btnCfgAddItem" style="font-size:12px;padding:6px 12px">+ Adicionar banco</button>
+        </div>
+        <div class="conn-test-box" id="cfgTestResult"></div>
+      </div>
+      <div id="cfgNoneMsg" style="display:none;padding:14px;border-radius:12px;background:#111111;border:1px solid rgba(255,255,255,.08);font-size:13px;color:#C4C4C4;margin-bottom:12px">
+        Sua conta está em modo <strong>sem banco conectado</strong>. Cobranças, operações de investimentos e lançamentos manuais funcionam normalmente.
+      </div>
+      <div class="auth-erro" id="cfgConnErro"></div>
+      <div class="auth-ok" id="cfgConnOk"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">
+        <button type="button" class="btn-sec" id="btnCfgTestar">Testar conexão</button>
+        <button type="button" id="btnCfgSalvarConn">Salvar conexão</button>
+      </div>
+    </div>
+
+    <!-- Aba 2: Perfil & Backup Pessoal -->
+    <div class="cfg-pane" id="cfgPanePerfil">
+      <div class="conn-field">
+        <label for="cfgNome">Seu nome</label>
+        <input type="text" id="cfgNome">
+      </div>
+      <div class="conn-field">
+        <label for="cfgSenhaAtual">Senha atual (somente se quiser trocar a senha)</label>
+        <input type="password" id="cfgSenhaAtual" placeholder="••••••••">
+      </div>
+      <div class="conn-field">
+        <label for="cfgSenhaNova">Nova senha (mín. 8 caracteres)</label>
+        <input type="password" id="cfgSenhaNova" placeholder="••••••••">
+      </div>
+      <div style="border-top:1px solid rgba(255,255,255,.08);margin:16px 0 12px;padding-top:14px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px">Google Drive pessoal (opcional)</div>
+        <div class="desc" style="margin-bottom:10px">Se quiser cópia automática no seu próprio Google Drive, informe a URL e token do Web App Apps Script (<code>scripts/gdrive-backup-webhook.gs</code>).</div>
+        <div class="conn-field">
+          <label for="cfgBkpUrl">URL do Webhook Google Drive</label>
+          <input type="url" id="cfgBkpUrl" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div class="conn-field">
+          <label for="cfgBkpToken">Token do Webhook <span id="cfgBkpTokenHint" style="font-weight:400;text-transform:none;color:#34d399"></span></label>
+          <input type="password" id="cfgBkpToken" placeholder="Deixe em branco para manter o atual">
+        </div>
+      </div>
+      <div class="auth-erro" id="cfgPerfilErro"></div>
+      <div class="auth-ok" id="cfgPerfilOk"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px">
+        <button type="button" id="btnCfgSalvarPerfil">Salvar perfil e backup</button>
+      </div>
+    </div>
+
+    <!-- Aba 3: Admin — Usuários & Convites -->
+    <div class="cfg-pane" id="cfgPaneAdmin">
+      <div style="background:#111111;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;margin-bottom:16px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:8px">Gerar novo convite</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div style="flex:1;min-width:180px">
+            <label style="display:block;font-size:11px;color:#A8A8A8;margin-bottom:4px">Identificação (opcional)</label>
+            <input type="text" id="admInvLabel" placeholder="Ex.: João / Família" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;background:#0A0A0A;border:1px solid rgba(255,255,255,.14);color:#FFF;font-size:13px">
+          </div>
+          <div style="width:100px">
+            <label style="display:block;font-size:11px;color:#A8A8A8;margin-bottom:4px">Validade (dias)</label>
+            <input type="number" id="admInvDias" value="7" min="1" max="365" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;background:#0A0A0A;border:1px solid rgba(255,255,255,.14);color:#FFF;font-size:13px">
+          </div>
+          <button type="button" id="btnAdmGerarConvite">Gerar convite</button>
+        </div>
+        <div class="auth-ok" id="admInvOk" style="margin-top:10px;margin-bottom:0"></div>
+      </div>
+
+      <div style="font-size:13px;font-weight:600;margin-bottom:6px">Convites gerados</div>
+      <div style="overflow-x:auto;margin-bottom:18px">
+        <table class="adm-table" id="admInvitesTable"><thead><tr><th>Código</th><th>Nome</th><th>Status</th><th>Ações</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div style="font-size:13px;font-weight:600;margin-bottom:6px">Usuários (dados financeiros 100% isolados)</div>
+      <div style="overflow-x:auto">
+        <table class="adm-table" id="admUsersTable"><thead><tr><th>Usuário</th><th>Conexão</th><th>Banco</th><th>Status</th><th>Ação</th></tr></thead><tbody></tbody></table>
+      </div>
     </div>
   </div>
 </div>
@@ -4693,12 +4993,23 @@ document.getElementById("btnExecutarBackupAgora").addEventListener("click", asyn
 });
 
 document.getElementById("btnSync").addEventListener("click", async () => {
+  if (currentUser && currentUser.providerType === "none") {
+    abrirModalConfig("conexao");
+    return;
+  }
   const btn = document.getElementById("btnSync");
   btn.disabled = true;
   document.getElementById("btnSyncTxt").textContent = "Sincronizando…";
   try {
     const r = await fetch("/api/sync", { method: "POST" });
-    if (!r.ok) throw new Error("Falha na sincronização (" + r.status + ")");
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ("Falha na sincronização (" + r.status + ")"));
+    if (data.skipped && data.reason && !String(data.reason).includes("recentemente")) {
+      alert(data.reason);
+      btn.disabled = false;
+      document.getElementById("btnSyncTxt").textContent = "Sincronizar";
+      return;
+    }
     location.reload();
   } catch (err) {
     alert("Erro ao sincronizar: " + err.message);
@@ -4743,8 +5054,11 @@ document.querySelectorAll(".nav-item, .tab").forEach((el) => {
   });
 });
 
-// ===== Autenticação & Proteção de Sessão =====
+// ===== Autenticação Multi-Usuário, Convites, Onboarding & Configurações =====
 let authAtivo = false;
+let currentUser = null;
+let cfgProviderType = "pluggy";
+
 const origFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   const res = await origFetch(input, init);
@@ -4755,9 +5069,28 @@ window.fetch = async (input, init) => {
   return res;
 };
 
+function escHtml(v) {
+  return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function fmtBytesCfg(n) {
+  const b = Number(n) || 0;
+  if (b < 1024) return b + " B";
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+  return (b / (1024 * 1024)).toFixed(2) + " MB";
+}
+
+function alternarModoAuth(modo) {
+  const loginForm = document.getElementById("formAuthLogin");
+  const regForm = document.getElementById("formAuthRegister");
+  loginForm.style.display = modo === "register" ? "none" : "block";
+  regForm.style.display = modo === "register" ? "block" : "none";
+}
+
 function mostrarTelaLogin(msgErro = "") {
   document.body.classList.add("auth-locked");
   document.getElementById("authOverlay").classList.add("aberto");
+  document.getElementById("onboardingOverlay").classList.remove("aberto");
   const errEl = document.getElementById("authErro");
   if (msgErro) {
     errEl.textContent = msgErro;
@@ -4766,14 +5099,20 @@ function mostrarTelaLogin(msgErro = "") {
     errEl.textContent = "";
     errEl.classList.remove("visivel");
   }
-  setTimeout(() => document.getElementById("authEmail")?.focus(), 60);
 }
 
 function esconderTelaLogin() {
   document.body.classList.remove("auth-locked");
   document.getElementById("authOverlay").classList.remove("aberto");
   document.getElementById("btnLogout").style.display = authAtivo ? "inline-flex" : "none";
+  if (currentUser) {
+    const adminTab = document.getElementById("cfgTabAdmin");
+    if (adminTab) adminTab.style.display = currentUser.role === "admin" ? "inline-block" : "none";
+  }
 }
+
+document.getElementById("btnIrCadastro").addEventListener("click", () => alternarModoAuth("register"));
+document.getElementById("btnIrLogin").addEventListener("click", () => alternarModoAuth("login"));
 
 document.getElementById("btnAuthVerSenha").addEventListener("click", () => {
   const inp = document.getElementById("authSenha");
@@ -4798,12 +5137,15 @@ document.getElementById("formAuthLogin").addEventListener("submit", async (e) =>
       body: JSON.stringify({ email, password, remember }),
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      throw new Error(data.error || "Falha ao autenticar.");
-    }
+    if (!r.ok) throw new Error(data.error || "Falha ao autenticar.");
     document.getElementById("authSenha").value = "";
+    currentUser = data.user || null;
     esconderTelaLogin();
-    await carregarVisao();
+    if (currentUser && !currentUser.onboardingCompleted) {
+      abrirOnboarding();
+    } else {
+      await carregarVisao();
+    }
   } catch (err) {
     errEl.textContent = err.message;
     errEl.classList.add("visivel");
@@ -4813,23 +5155,506 @@ document.getElementById("formAuthLogin").addEventListener("submit", async (e) =>
   }
 });
 
+// Cadastro por convite
+async function validarConviteUI(code) {
+  const okEl = document.getElementById("regOk");
+  const errEl = document.getElementById("regErro");
+  okEl.classList.remove("visivel");
+  errEl.classList.remove("visivel");
+  if (!code) return;
+  try {
+    const r = await origFetch(`/api/auth/invite/${encodeURIComponent(code)}`);
+    const d = await r.json();
+    if (d.valid) {
+      okEl.textContent = d.label ? `Convite válido para: ${d.label}` : "Convite válido! Preencha seus dados para começar.";
+      okEl.classList.add("visivel");
+    } else {
+      errEl.textContent = d.error || "Convite inválido.";
+      errEl.classList.add("visivel");
+    }
+  } catch {}
+}
+
+document.getElementById("formAuthRegister").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById("btnRegCriar");
+  const errEl = document.getElementById("regErro");
+  const inviteCode = document.getElementById("regConvite").value.trim().toUpperCase();
+  const name = document.getElementById("regNome").value.trim();
+  const email = document.getElementById("regEmail").value.trim();
+  const password = document.getElementById("regSenha").value;
+  const conf = document.getElementById("regSenhaConf").value;
+
+  errEl.classList.remove("visivel");
+  if (password !== conf) {
+    errEl.textContent = "As senhas não conferem.";
+    errEl.classList.add("visivel");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Criando conta…";
+  try {
+    const r = await origFetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ inviteCode, name, email, password }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "Não foi possível criar a conta.");
+    currentUser = data.user || null;
+    if (window.location.search.includes("convite=")) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    esconderTelaLogin();
+    abrirOnboarding();
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Criar minha conta";
+  }
+});
+
+// Helper de lista dinâmica de bancos (Nome + Item ID)
+function addPluggyItemRow(containerId, item = { name: "", itemId: "" }) {
+  const wrap = document.getElementById(containerId);
+  const row = document.createElement("div");
+  row.className = "conn-item-row";
+  row.innerHTML = `
+    <input type="text" class="item-name" placeholder="Nome (ex.: Nubank)" value="${escHtml(item.name || "")}" style="padding:9px 10px;border-radius:10px;background:#121212;border:1px solid rgba(255,255,255,.14);color:#FFF;font-size:13px">
+    <input type="text" class="item-id" placeholder="Item ID (UUID)" value="${escHtml(item.itemId || "")}" style="padding:9px 10px;border-radius:10px;background:#121212;border:1px solid rgba(255,255,255,.14);color:#FFF;font-size:12.5px;font-family:'JetBrains Mono',monospace">
+    <button type="button" class="btn-sec" title="Remover" style="height:36px;padding:0;justify-content:center">×</button>
+  `;
+  row.querySelector("button").addEventListener("click", () => {
+    if (wrap.children.length > 1) row.remove();
+    else { row.querySelector(".item-name").value = ""; row.querySelector(".item-id").value = ""; }
+  });
+  wrap.appendChild(row);
+}
+
+function readPluggyItems(containerId) {
+  return [...document.querySelectorAll(`#${containerId} .conn-item-row`)]
+    .map((row) => ({
+      name: row.querySelector(".item-name").value.trim(),
+      itemId: row.querySelector(".item-id").value.trim(),
+    }))
+    .filter((it) => it.itemId);
+}
+
+function renderTestResult(boxId, data) {
+  const box = document.getElementById(boxId);
+  box.innerHTML = "";
+  if (!data) return;
+  if (data.error && (!data.items || !data.items.length)) {
+    box.innerHTML = `<div class="conn-test-line err">✗ ${escHtml(data.error)}</div>`;
+    return;
+  }
+  (data.items || []).forEach((it) => {
+    const div = document.createElement("div");
+    div.className = "conn-test-line " + (it.ok ? "ok" : "err");
+    div.textContent = it.ok
+      ? `✓ ${it.name} (${it.connectorName || "Pluggy"}) — ${it.status} · ${it.accountsCount} conta(s)`
+      : `✗ ${it.name}: ${it.error}`;
+    box.appendChild(div);
+  });
+}
+
+// ===== Onboarding =====
+function abrirOnboarding() {
+  document.getElementById("onbTitulo").textContent = currentUser ? `Bem-vindo(a), ${currentUser.name}!` : "Bem-vindo(a) ao Fini!";
+  document.getElementById("onbStep1").style.display = "block";
+  document.getElementById("onbStep2Pluggy").style.display = "none";
+  document.getElementById("onbStep1Erro").classList.remove("visivel");
+  document.getElementById("onbStep2Erro").classList.remove("visivel");
+  document.getElementById("onbTestResult").innerHTML = "";
+  const list = document.getElementById("onbItemsList");
+  list.innerHTML = "";
+  addPluggyItemRow("onbItemsList");
+  document.getElementById("onboardingOverlay").classList.add("aberto");
+}
+
+document.getElementById("btnOnbEscolherPluggy").addEventListener("click", () => {
+  document.getElementById("onbStep1").style.display = "none";
+  document.getElementById("onbStep2Pluggy").style.display = "block";
+});
+document.getElementById("btnOnbVoltar").addEventListener("click", () => {
+  document.getElementById("onbStep2Pluggy").style.display = "none";
+  document.getElementById("onbStep1").style.display = "block";
+});
+document.getElementById("btnOnbAddItem").addEventListener("click", () => addPluggyItemRow("onbItemsList"));
+
+document.getElementById("btnOnbEscolherSemBanco").addEventListener("click", async () => {
+  const errEl = document.getElementById("onbStep1Erro");
+  errEl.classList.remove("visivel");
+  try {
+    const r = await fetch("/api/me/connection", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ providerType: "none" }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Erro ao salvar.");
+    currentUser = d.user;
+    document.getElementById("onboardingOverlay").classList.remove("aberto");
+    location.reload();
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  }
+});
+
+document.getElementById("btnOnbTestar").addEventListener("click", async () => {
+  const btn = document.getElementById("btnOnbTestar");
+  const errEl = document.getElementById("onbStep2Erro");
+  errEl.classList.remove("visivel");
+  btn.disabled = true; btn.textContent = "Testando…";
+  try {
+    const r = await fetch("/api/me/connection/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientId: document.getElementById("onbClientId").value.trim(),
+        clientSecret: document.getElementById("onbClientSecret").value.trim(),
+        items: readPluggyItems("onbItemsList"),
+      }),
+    });
+    const d = await r.json();
+    renderTestResult("onbTestResult", d);
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  } finally {
+    btn.disabled = false; btn.textContent = "Testar conexão";
+  }
+});
+
+document.getElementById("btnOnbSalvar").addEventListener("click", async () => {
+  const btn = document.getElementById("btnOnbSalvar");
+  const errEl = document.getElementById("onbStep2Erro");
+  errEl.classList.remove("visivel");
+  btn.disabled = true; btn.textContent = "Salvando e sincronizando…";
+  try {
+    const r = await fetch("/api/me/connection", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        providerType: "pluggy",
+        clientId: document.getElementById("onbClientId").value.trim(),
+        clientSecret: document.getElementById("onbClientSecret").value.trim(),
+        items: readPluggyItems("onbItemsList"),
+        syncNow: true,
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Erro ao salvar conexão.");
+    currentUser = d.user;
+    document.getElementById("onboardingOverlay").classList.remove("aberto");
+    location.reload();
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  } finally {
+    btn.disabled = false; btn.textContent = "Salvar e iniciar Fini";
+  }
+});
+
+// ===== Modal Configurações =====
+function selecionarCfgTab(tab) {
+  document.querySelectorAll("#modalConfig .cfg-tab[data-cfg-tab]").forEach((b) => b.classList.toggle("ativo", b.dataset.cfgTab === tab));
+  document.getElementById("cfgPaneConexao").classList.toggle("ativo", tab === "conexao");
+  document.getElementById("cfgPanePerfil").classList.toggle("ativo", tab === "perfil");
+  document.getElementById("cfgPaneAdmin").classList.toggle("ativo", tab === "admin");
+  if (tab === "admin") carregarAdminPanel();
+}
+
+function atualizarCfgProviderUI() {
+  document.getElementById("cfgProvPluggy").classList.toggle("ativo", cfgProviderType === "pluggy");
+  document.getElementById("cfgProvNone").classList.toggle("ativo", cfgProviderType === "none");
+  document.getElementById("cfgPluggyForm").style.display = cfgProviderType === "pluggy" ? "block" : "none";
+  document.getElementById("cfgNoneMsg").style.display = cfgProviderType === "none" ? "block" : "none";
+  document.getElementById("btnCfgTestar").style.display = cfgProviderType === "pluggy" ? "inline-flex" : "none";
+}
+
+async function abrirModalConfig(tabInicial = "conexao") {
+  document.getElementById("cfgConnErro").classList.remove("visivel");
+  document.getElementById("cfgConnOk").classList.remove("visivel");
+  document.getElementById("cfgPerfilErro").classList.remove("visivel");
+  document.getElementById("cfgPerfilOk").classList.remove("visivel");
+  document.getElementById("cfgTestResult").innerHTML = "";
+  document.getElementById("modalConfig").classList.add("aberto");
+  selecionarCfgTab(tabInicial);
+
+  try {
+    const conn = await fetch("/api/me/connection").then((r) => r.json());
+    cfgProviderType = conn.providerType === "pluggy" ? "pluggy" : "none";
+    atualizarCfgProviderUI();
+    document.getElementById("cfgClientId").value = conn.pluggy?.clientId || "";
+    document.getElementById("cfgClientSecret").value = "";
+    document.getElementById("cfgSecretHint").textContent = conn.pluggy?.hasClientSecret ? "(salvo e criptografado)" : "";
+    const list = document.getElementById("cfgItemsList");
+    list.innerHTML = "";
+    const items = conn.pluggy?.items || [];
+    if (items.length) items.forEach((it) => addPluggyItemRow("cfgItemsList", it));
+    else addPluggyItemRow("cfgItemsList");
+
+    document.getElementById("cfgNome").value = currentUser?.name || "";
+    document.getElementById("cfgSenhaAtual").value = "";
+    document.getElementById("cfgSenhaNova").value = "";
+    document.getElementById("cfgBkpUrl").value = conn.backup?.webhookUrl || "";
+    document.getElementById("cfgBkpToken").value = "";
+    document.getElementById("cfgBkpTokenHint").textContent = conn.backup?.hasWebhookToken ? "(salvo e criptografado)" : "";
+  } catch {}
+}
+
+document.getElementById("btnPerfilConfig").addEventListener("click", () => abrirModalConfig("conexao"));
+document.getElementById("btnPerfilConfig").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirModalConfig("conexao"); }
+});
+document.getElementById("btnConfigMobile").addEventListener("click", () => abrirModalConfig("conexao"));
+document.getElementById("cfgFecharTop").addEventListener("click", () => document.getElementById("modalConfig").classList.remove("aberto"));
+document.getElementById("modalConfig").addEventListener("click", (e) => {
+  if (e.target.id === "modalConfig") e.target.classList.remove("aberto");
+});
+document.querySelectorAll("#modalConfig .cfg-tab[data-cfg-tab]").forEach((b) => {
+  b.addEventListener("click", () => selecionarCfgTab(b.dataset.cfgTab));
+});
+document.getElementById("cfgProvPluggy").addEventListener("click", () => { cfgProviderType = "pluggy"; atualizarCfgProviderUI(); });
+document.getElementById("cfgProvNone").addEventListener("click", () => { cfgProviderType = "none"; atualizarCfgProviderUI(); });
+document.getElementById("btnCfgAddItem").addEventListener("click", () => addPluggyItemRow("cfgItemsList"));
+
+document.getElementById("btnCfgTestar").addEventListener("click", async () => {
+  const btn = document.getElementById("btnCfgTestar");
+  const errEl = document.getElementById("cfgConnErro");
+  errEl.classList.remove("visivel");
+  btn.disabled = true; btn.textContent = "Testando…";
+  try {
+    const r = await fetch("/api/me/connection/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientId: document.getElementById("cfgClientId").value.trim(),
+        clientSecret: document.getElementById("cfgClientSecret").value.trim(),
+        items: readPluggyItems("cfgItemsList"),
+      }),
+    });
+    const d = await r.json();
+    renderTestResult("cfgTestResult", d);
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  } finally {
+    btn.disabled = false; btn.textContent = "Testar conexão";
+  }
+});
+
+document.getElementById("btnCfgSalvarConn").addEventListener("click", async () => {
+  const btn = document.getElementById("btnCfgSalvarConn");
+  const errEl = document.getElementById("cfgConnErro");
+  const okEl = document.getElementById("cfgConnOk");
+  errEl.classList.remove("visivel");
+  okEl.classList.remove("visivel");
+  btn.disabled = true; btn.textContent = "Salvando…";
+  try {
+    const payload = cfgProviderType === "pluggy"
+      ? {
+          providerType: "pluggy",
+          clientId: document.getElementById("cfgClientId").value.trim(),
+          clientSecret: document.getElementById("cfgClientSecret").value.trim(),
+          items: readPluggyItems("cfgItemsList"),
+          syncNow: true,
+        }
+      : { providerType: "none" };
+    const r = await fetch("/api/me/connection", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Erro ao salvar conexão.");
+    currentUser = d.user;
+    okEl.textContent = d.syncError ? `Salvo! Aviso na sincronização: ${d.syncError}` : "Conexão salva com segurança!";
+    okEl.classList.add("visivel");
+    document.getElementById("cfgClientSecret").value = "";
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  } finally {
+    btn.disabled = false; btn.textContent = "Salvar conexão";
+  }
+});
+
+document.getElementById("btnCfgSalvarPerfil").addEventListener("click", async () => {
+  const btn = document.getElementById("btnCfgSalvarPerfil");
+  const errEl = document.getElementById("cfgPerfilErro");
+  const okEl = document.getElementById("cfgPerfilOk");
+  errEl.classList.remove("visivel");
+  okEl.classList.remove("visivel");
+  btn.disabled = true; btn.textContent = "Salvando…";
+  try {
+    const nome = document.getElementById("cfgNome").value.trim();
+    const currentPassword = document.getElementById("cfgSenhaAtual").value;
+    const newPassword = document.getElementById("cfgSenhaNova").value;
+    const r1 = await fetch("/api/me/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: nome, currentPassword, newPassword: newPassword || undefined }),
+    });
+    const d1 = await r1.json();
+    if (!r1.ok) throw new Error(d1.error || "Erro ao atualizar perfil.");
+    currentUser = d1.user;
+    document.getElementById("perfilNome").textContent = currentUser.name;
+    document.getElementById("perfilInicial").textContent = (currentUser.name || "U").charAt(0).toUpperCase();
+
+    const r2 = await fetch("/api/me/connection", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        backupWebhookUrl: document.getElementById("cfgBkpUrl").value.trim(),
+        backupWebhookToken: document.getElementById("cfgBkpToken").value.trim(),
+      }),
+    });
+    const d2 = await r2.json();
+    if (!r2.ok) throw new Error(d2.error || "Erro ao salvar webhook de backup.");
+    document.getElementById("cfgSenhaAtual").value = "";
+    document.getElementById("cfgSenhaNova").value = "";
+    document.getElementById("cfgBkpToken").value = "";
+    okEl.textContent = "Perfil e configurações de backup salvos!";
+    okEl.classList.add("visivel");
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  } finally {
+    btn.disabled = false; btn.textContent = "Salvar perfil e backup";
+  }
+});
+
+// ===== Painel Admin: Convites & Usuários =====
+async function carregarAdminPanel() {
+  if (!currentUser || currentUser.role !== "admin") return;
+  try {
+    const [invRes, usrRes] = await Promise.all([
+      fetch("/api/admin/invites").then((r) => r.json()),
+      fetch("/api/admin/users").then((r) => r.json()),
+    ]);
+
+    const invTb = document.querySelector("#admInvitesTable tbody");
+    const invites = invRes.invites || [];
+    invTb.innerHTML = invites.length
+      ? invites.map((inv) => {
+          const link = `${location.origin}/?convite=${encodeURIComponent(inv.code)}`;
+          const cls = inv.status === "ativo" ? "ok" : (inv.status === "usado" ? "info" : "off");
+          return `<tr>
+            <td style="font-family:'JetBrains Mono',monospace">${escHtml(inv.code)}</td>
+            <td>${escHtml(inv.label || "—")}</td>
+            <td><span class="adm-badge ${cls}">${escHtml(inv.status)}</span></td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap">
+              ${inv.status === "ativo" ? `<button type="button" class="btn-mini" data-copy-link="${escHtml(link)}">Copiar link</button><button type="button" class="btn-mini" data-revoke-code="${escHtml(inv.code)}">Revogar</button>` : "—"}
+            </td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="4" style="color:#8A8A8A">Nenhum convite criado ainda.</td></tr>`;
+
+    invTb.querySelectorAll("[data-copy-link]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(b.dataset.copyLink);
+          const old = b.textContent; b.textContent = "Copiado!";
+          setTimeout(() => b.textContent = old, 1400);
+        } catch {
+          prompt("Copie o link do convite:", b.dataset.copyLink);
+        }
+      });
+    });
+    invTb.querySelectorAll("[data-revoke-code]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        await fetch(`/api/admin/invites/${encodeURIComponent(b.dataset.revokeCode)}`, { method: "DELETE" });
+        carregarAdminPanel();
+      });
+    });
+
+    const usrTb = document.querySelector("#admUsersTable tbody");
+    usrTb.innerHTML = (usrRes.users || []).map((u) => {
+      const connLbl = u.providerType === "pluggy" ? "Pluggy" : "Manual";
+      const isSelf = u.id === currentUser.id;
+      return `<tr>
+        <td><strong>${escHtml(u.name)}</strong><div style="font-size:11px;color:#8A8A8A">${escHtml(u.email)}</div></td>
+        <td><span class="adm-badge info">${escHtml(connLbl)}</span></td>
+        <td style="font-family:'JetBrains Mono',monospace">${fmtBytesCfg(u.dbSizeBytes)}</td>
+        <td><span class="adm-badge ${u.active ? "ok" : "off"}">${u.active ? "Ativo" : "Inativo"}</span></td>
+        <td>${isSelf ? "<span style='color:#8A8A8A;font-size:11px'>Você</span>" : `<button type="button" class="btn-mini" data-toggle-user="${escHtml(u.id)}" data-next-active="${u.active ? "0" : "1"}">${u.active ? "Desativar" : "Ativar"}</button>`}</td>
+      </tr>`;
+    }).join("");
+
+    usrTb.querySelectorAll("[data-toggle-user]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        await fetch(`/api/admin/users/${encodeURIComponent(b.dataset.toggleUser)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ active: b.dataset.nextActive === "1" }),
+        });
+        carregarAdminPanel();
+      });
+    });
+  } catch {}
+}
+
+document.getElementById("btnAdmGerarConvite").addEventListener("click", async () => {
+  const okEl = document.getElementById("admInvOk");
+  okEl.classList.remove("visivel");
+  const label = document.getElementById("admInvLabel").value.trim();
+  const expiresDays = Number(document.getElementById("admInvDias").value) || 7;
+  const r = await fetch("/api/admin/invites", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label, expiresDays, maxUses: 1 }),
+  });
+  const d = await r.json();
+  if (r.ok && d.invite) {
+    const link = `${location.origin}/?convite=${encodeURIComponent(d.invite.code)}`;
+    document.getElementById("admInvLabel").value = "";
+    okEl.textContent = `Convite criado: ${d.invite.code} — Link: ${link}`;
+    okEl.classList.add("visivel");
+    try { await navigator.clipboard.writeText(link); } catch {}
+    carregarAdminPanel();
+  }
+});
+
 document.getElementById("btnLogout").addEventListener("click", async () => {
   try {
     await origFetch("/api/auth/logout", { method: "POST" });
   } finally {
+    currentUser = null;
     location.reload();
   }
 });
 
 async function bootApp() {
   try {
-    const st = await origFetch("/api/auth/status").then(r => r.json());
+    const st = await origFetch("/api/auth/status").then((r) => r.json());
     authAtivo = Boolean(st.authEnabled);
+    currentUser = st.user || null;
+
     if (st.authEnabled && !st.authenticated) {
       mostrarTelaLogin("");
+      const conviteUrl = new URLSearchParams(window.location.search).get("convite");
+      if (conviteUrl) {
+        alternarModoAuth("register");
+        const clean = conviteUrl.trim().toUpperCase();
+        document.getElementById("regConvite").value = clean;
+        validarConviteUI(clean);
+      } else {
+        setTimeout(() => document.getElementById("authEmail")?.focus(), 60);
+      }
       return;
     }
+
     esconderTelaLogin();
+    if (currentUser && !currentUser.onboardingCompleted) {
+      abrirOnboarding();
+      return;
+    }
     await carregarVisao();
   } catch {
     mostrarTelaLogin("Não foi possível verificar a sessão. Recarregue a página.");

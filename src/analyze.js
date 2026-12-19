@@ -1,6 +1,9 @@
-const db = require("./db");
+// ============================================================
+// src/analyze.js
+// Consultas analíticas sobre o banco SQLite isolado do usuário
+// ============================================================
 
-function monthly(ano) {
+function monthly(db, ano) {
   let rows;
   if (ano) {
     rows = db.prepare(
@@ -22,7 +25,7 @@ function monthly(ano) {
   return rows.map((r) => ({ ...r, saldo: r.ganhos - r.gastos }));
 }
 
-function ranking(mes) {
+function ranking(db, mes) {
   return db.prepare(
     `SELECT category, SUM(-amount) AS total
      FROM transactions
@@ -31,7 +34,7 @@ function ranking(mes) {
   ).all(mes);
 }
 
-function assinaturas() {
+function assinaturas(db) {
   return db.prepare(
     `SELECT description, COUNT(*) AS vezes, SUM(-amount) AS total
      FROM transactions
@@ -40,11 +43,11 @@ function assinaturas() {
   ).all();
 }
 
-function insights(mes) {
-  const lista = monthly();
+function insights(db, mes) {
+  const lista = monthly(db);
   const m = mes ? lista.find((r) => r.mes === mes) : lista[0];
   if (!m) return [];
-  const rank = ranking(m.mes);
+  const rank = ranking(db, m.mes);
   const top = rank[0];
   const taxaPoupanca = m.ganhos > 0 ? Math.round((m.saldo / m.ganhos) * 100) : 0;
   return {
@@ -57,8 +60,8 @@ function insights(mes) {
   };
 }
 
-function melhores() {
-  const lista = monthly();
+function melhores(db) {
+  const lista = monthly(db);
   if (!lista.length) {
     return { maiorGanho: null, picoGastos: null, poupancaAno: 0, ano: new Date().getFullYear() };
   }
@@ -75,7 +78,7 @@ function melhores() {
   };
 }
 
-function saldoPorInstituicao() {
+function saldoPorInstituicao(db) {
   return db.prepare(
     `SELECT COALESCE(institution, name) AS instituicao,
             SUM(balance) AS total,
@@ -88,7 +91,7 @@ function saldoPorInstituicao() {
   ).all();
 }
 
-function saldoTotal() {
+function saldoTotal(db) {
   const row = db.prepare(
     `SELECT SUM(balance) AS total
      FROM accounts
@@ -102,10 +105,10 @@ function saldoTotal() {
        AND UPPER(COALESCE(subtype, '')) <> 'CREDIT_CARD'
      GROUP BY subtype`
   ).all();
-  return { total: row.total || 0, contas: tipos, instituicoes: saldoPorInstituicao() };
+  return { total: row.total || 0, contas: tipos, instituicoes: saldoPorInstituicao(db) };
 }
 
-function investimentosPorInstituicao() {
+function investimentosPorInstituicao(db) {
   return db.prepare(
     `SELECT COALESCE(institution, name) AS instituicao,
             SUM(balance) AS total,
@@ -117,7 +120,7 @@ function investimentosPorInstituicao() {
   ).all();
 }
 
-function transacoesRecentes(limit = 8) {
+function transacoesRecentes(db, limit = 8) {
   return db.prepare(
     `SELECT id, date, amount, description, category, merchant, COALESCE(manual_category, 0) AS manual_category
      FROM transactions
@@ -126,13 +129,13 @@ function transacoesRecentes(limit = 8) {
   ).all(limit);
 }
 
-function investimentos() {
+function investimentos(db) {
   return db.prepare(
     "SELECT id, name, type, subtype, code, balance FROM investments WHERE COALESCE(balance, 0) > 0"
   ).all();
 }
 
-function faturas() {
+function faturas(db) {
   return db.prepare(
     `SELECT b.id, b.card_id, ac.name AS cartao, b.due_date, b.total_amount, b.minimum_payment, b.status
      FROM bills b
@@ -142,17 +145,7 @@ function faturas() {
   ).all();
 }
 
-function parcelas() {
-  return db.prepare(
-    `SELECT date, amount, description, merchant, category, installment_number, total_installments, status
-     FROM transactions
-     WHERE total_installments IS NOT NULL AND total_installments > 1
-     ORDER BY date DESC
-     LIMIT 200`
-  ).all();
-}
-
-function syncInfo() {
+function syncInfo(db) {
   const rows = db.prepare("SELECT key, value FROM meta").all();
   const meta = {};
   for (const r of rows) meta[r.key] = r.value;
@@ -168,4 +161,16 @@ function syncInfo() {
   };
 }
 
-module.exports = { monthly, ranking, assinaturas, insights, melhores, saldoTotal, transacoesRecentes, investimentos, investimentosPorInstituicao, faturas, parcelas, syncInfo };
+module.exports = {
+  monthly,
+  ranking,
+  assinaturas,
+  insights,
+  melhores,
+  saldoTotal,
+  transacoesRecentes,
+  investimentos,
+  investimentosPorInstituicao,
+  faturas,
+  syncInfo,
+};

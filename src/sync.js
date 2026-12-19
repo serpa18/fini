@@ -1,5 +1,4 @@
-const pluggy = require("./pluggy");
-const db = require("./db");
+const { createPluggyClient } = require("./pluggy");
 const { categorize } = require("./categorizer");
 
 // Categorias do Pluggy (inglês) → categorias do Fini (português)
@@ -179,7 +178,7 @@ function resolveCategory(t, account = null, rulesCtx = null) {
   return resolveCategoryWithMeta(t, account, rulesCtx).category;
 }
 
-function carregarContextoRegras() {
+function carregarContextoRegras(db) {
   const overrides = new Map();
   try {
     const manualRows = db.prepare("SELECT id, category FROM transactions WHERE COALESCE(manual_category, 0) = 1").all();
@@ -198,7 +197,7 @@ function carregarContextoRegras() {
 }
 
 // Corrige lançamentos já salvos em versões anteriores (ex.: Pagamento recebido no cartão como 'Outros')
-function aplicarCorrecaoHistoricaCategorias() {
+function aplicarCorrecaoHistoricaCategorias(db) {
   try {
     const ja = db.prepare("SELECT value FROM meta WHERE key = 'fix_transfer_cats_v2'").get();
     if (ja) return 0;
@@ -237,8 +236,17 @@ function aplicarCorrecaoHistoricaCategorias() {
   }
 }
 
-async function sync() {
-  const rulesCtx = carregarContextoRegras();
+async function syncUser(db, pluggyConfig) {
+  if (!pluggyConfig || !pluggyConfig.clientId || !pluggyConfig.clientSecret) {
+    return { skipped: true, reason: "Credenciais Pluggy não configuradas." };
+  }
+  const pluggy = createPluggyClient(pluggyConfig);
+  const items = pluggy.getItems();
+  if (items.length === 0) {
+    return { skipped: true, reason: "Nenhum Item ID configurado." };
+  }
+
+  const rulesCtx = carregarContextoRegras(db);
   const upAcc = db.prepare(
     "INSERT OR REPLACE INTO accounts (id, name, type, subtype, balance, status, item_id, institution) VALUES (?,?,?,?,?,?,?,?)"
   );
@@ -257,12 +265,10 @@ async function sync() {
   let txCount = 0;
   const notices = [];
 
-  const itemIds = pluggy.getItemIds();
-  const nomes = (process.env.PLUGGY_ITEM_NAMES || "").split(",").map((s) => s.trim()).filter(Boolean);
-
-  for (const [idx, itemId] of itemIds.entries()) {
+  for (const itemEntry of items) {
+    const itemId = itemEntry.itemId;
     let produtos = [];
-    let institution = nomes[idx] || null;
+    let institution = itemEntry.name || null;
     try {
       const det = await pluggy.getItemDetails(itemId);
       produtos = det.products || [];
@@ -374,10 +380,11 @@ async function sync() {
 
   console.log(`Sincronizado: ${totalAccounts} contas, ${txCount} transações`);
   for (const n of notices) console.log("Observação:", n);
+  return { skipped: false, totalAccounts, txCount, notices };
 }
 
 module.exports = {
-  sync,
+  syncUser,
   norm,
   normalizarPadraoRegra,
   isFaturaPayment,

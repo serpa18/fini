@@ -48,6 +48,13 @@ Painel financeiro pessoal **auto-hospedado** com visual **Lumen Obsidian Private
 - Service Worker configurado para cachear **apenas assets estáticos** — rotas `/api/*` nunca são armazenadas em cache.
 - Suporte a `viewport-fit=cover` e `safe-area-inset` para iPhone (notch/Dynamic Island e barra de gestos).
 
+### Multi-Usuário com Bancos Isolados & Convites
+- **Isolamento físico total:** cada usuário possui seu próprio banco SQLite (`data/users/<id>/fini.db`), impossibilitando vazamento ou mistura de dados entre contas.
+- **Banco central leve (`data/master.db`):** armazena usuários (`scrypt`), convites com validade/revogação e credenciais de conexão/backup criptografadas em **AES-256-GCM** (`src/crypto.js`).
+- **Acesso controlado por convite:** o administrador gera códigos ou links (`/?convite=FINI-XXXX-XXXX`) em **Configurações → Usuários & Convites**, podendo ativar/desativar contas sem enxergar nenhum dado financeiro alheio.
+- **Onboarding guiado no primeiro acesso:** cada novo usuário escolhe entre conectar seu próprio **Meu Pluggy** (com passo a passo e botão **Testar conexão**) ou **Começar sem banco agora** (Cobranças, Investimentos e Manual).
+- **Migração automática do legado:** na primeira execução multi-usuário, o banco legado (`fini.db`) e credenciais do `.env` são copiados com segurança via `VACUUM INTO` para `data/users/admin/fini.db` (o arquivo original é preservado intacto).
+
 ### Autenticação & Blindagem de Segurança
 - Login por e-mail e senha (`src/auth.js`) com hash **`scrypt`** e comparação resistente a timing attacks (`timingSafeEqual`).
 - Cookie de sessão **`fini_session`** assinado com **HMAC-SHA256** (`HttpOnly`, `SameSite=Lax`, `Secure`).
@@ -117,17 +124,21 @@ fini/
 │   └── gdrive-backup-webhook.gs    # Webhook Apps Script para backup no Drive
 ├── src/
 │   ├── analyze.js                  # Consultas, saldos, fluxo, faturas e rankings
-│   ├── auth.js                     # Login, scrypt, cookie HMAC, rate-limit e headers
-│   ├── backup.js                   # Backup dual (VACUUM INTO), retenção e CSV
+│   ├── auth.js                     # Login, convites, scrypt, cookie HMAC e rate-limit
+│   ├── backup.js                   # Backup dual isolado (VACUUM INTO) e CSV
 │   ├── carteira.js                 # Operações, preço médio e simulador de venda
 │   ├── categorizer.js              # Categorização automática de transações
 │   ├── cobrancas.js                # Contratos, avulsos, extras/descontos (± Ajuste)
-│   ├── db.js                       # Inicialização SQLite WAL e migrações
+│   ├── crypto.js                   # Criptografia AES-256-GCM de credenciais
+│   ├── db.js                       # Compatibilidade legada
 │   ├── features.js                 # Orçamentos, patrimônio e regras manuais
-│   ├── pluggy.js                   # Cliente REST da API Pluggy (Open Finance)
+│   ├── masterDb.js                 # Banco central (usuários, convites e migração)
+│   ├── pluggy.js                   # Cliente Pluggy por usuário + teste de conexão
 │   ├── proventos.js                # Proventos, auto-importação XP/Pluggy e YoC
-│   ├── server.js                   # Servidor Fastify + suporte Phusion Passenger
-│   └── sync.js                     # Sincronização e preservação de overrides
+│   ├── server.js                   # Servidor Fastify multi-usuário + Passenger
+│   ├── sync.js                     # Sincronização isolada e preservação de overrides
+│   ├── userDb.js                   # Gerenciador SQLite isolado por usuário (LRU)
+│   └── usersRoutes.js              # Rotas /api/me/* e /api/admin/*
 ├── .dockerignore
 ├── .env.example                    # Modelo completo de variáveis de ambiente
 ├── .gitignore
@@ -222,6 +233,7 @@ Todas as opções disponíveis em [`.env.example`](./.env.example):
 | `APP_AUTH_EMAIL` | E-mail autorizado a fazer login |
 | `APP_AUTH_PASSWORD_HASH` | Hash `scrypt` gerado via `src/auth.js` |
 | `APP_SESSION_SECRET` | Segredo HMAC (32+ bytes hex) para assinatura de cookies de sessão |
+| `APP_MASTER_KEY` | Chave mestra AES-256-GCM para criptografar credenciais por usuário (opcional; padrão usa `APP_SESSION_SECRET`) |
 | `COOKIE_SECURE` | Define flag `Secure` no cookie (`true` em produção com HTTPS) |
 | `CORS_ORIGINS` | Lista opcional de origens permitidas em CORS (vazio = mesma origem) |
 | `BACKUP_DIR_LOCAL` | Pasta do backup em HD local (padrão Docker: `/app/backups/local`) |

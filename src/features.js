@@ -1,34 +1,16 @@
 // ============================================================
 // src/features.js
 // Features: Orçamento por categoria + Histórico de patrimônio
-// Uso no server.js:
-//   const registrarSnapshot = require("./features")(app, db, { saldoTotal, investimentos });
-//   // chame await registrarSnapshot() ao final de cada sincronização
+// + Edição manual de categorias e regras (multi-usuário via req.userDb)
 // ============================================================
 
 const { norm, normalizarPadraoRegra } = require("./sync");
 
-module.exports = function registerFeatures(app, db, helpers = {}) {
-  // ---- Tabelas (criadas automaticamente) ----
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS budgets (
-      category TEXT PRIMARY KEY,
-      limit_value REAL NOT NULL,
-      updated_at TEXT DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS wealth_history (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      recorded_at TEXT NOT NULL,
-      saldo_total REAL NOT NULL,
-      investimentos REAL NOT NULL,
-      patrimonio REAL NOT NULL
-    );
-  `);
-
+module.exports = function registerFeatures(app, helpers = {}) {
   // ===== ORÇAMENTO POR CATEGORIA =====
 
-  // GET /api/budgets?mes=YYYY-MM -> orçamentos com o gasto atual do mês
-  app.get("/api/budgets", async (req, reply) => {
+  app.get("/api/budgets", async (req) => {
+    const db = req.userDb;
     const mes = req.query.mes;
     const budgets = db.prepare("SELECT category, limit_value FROM budgets").all();
     const limites = {};
@@ -58,8 +40,8 @@ module.exports = function registerFeatures(app, db, helpers = {}) {
     });
   });
 
-  // POST /api/budgets -> cria/atualiza um orçamento
   app.post("/api/budgets", async (req, reply) => {
+    const db = req.userDb;
     const category = ((req.body && req.body.category) || "").trim();
     const limit = Number(req.body && req.body.limit);
     if (!category || !Number.isFinite(limit) || limit < 0) {
@@ -75,16 +57,16 @@ module.exports = function registerFeatures(app, db, helpers = {}) {
     return { ok: true, category, limit };
   });
 
-  // DELETE /api/budgets/:category -> remove um orçamento
-  app.delete("/api/budgets/:category", async (req, reply) => {
+  app.delete("/api/budgets/:category", async (req) => {
+    const db = req.userDb;
     db.prepare("DELETE FROM budgets WHERE category = ?").run(req.params.category);
     return { ok: true };
   });
 
   // ===== HISTÓRICO DE PATRIMÔNIO =====
 
-  // GET /api/wealth -> evolução de saldo + investimentos ao longo do tempo
-  app.get("/api/wealth", async () => {
+  app.get("/api/wealth", async (req) => {
+    const db = req.userDb;
     const rows = db.prepare(`
       SELECT recorded_at, saldo_total, investimentos, patrimonio
       FROM wealth_history
@@ -114,13 +96,15 @@ module.exports = function registerFeatures(app, db, helpers = {}) {
     "Outros",
   ];
 
-  app.get("/api/transactions/categories", async () => {
+  app.get("/api/transactions/categories", async (req) => {
+    const db = req.userDb;
     const dbCats = db.prepare("SELECT DISTINCT category FROM transactions WHERE category IS NOT NULL AND category <> ''").all().map((r) => r.category);
     const set = new Set([...CATEGORIAS_PADRAO, ...dbCats]);
     return { categories: Array.from(set) };
   });
 
   app.put("/api/transactions/:id/category", async (req, reply) => {
+    const db = req.userDb;
     const { id } = req.params;
     const body = req.body || {};
     const category = String(body.category || "").trim();
@@ -181,12 +165,14 @@ module.exports = function registerFeatures(app, db, helpers = {}) {
     };
   });
 
-  app.get("/api/category-rules", async () => {
+  app.get("/api/category-rules", async (req) => {
+    const db = req.userDb;
     const rules = db.prepare("SELECT pattern, category, updated_at FROM tx_category_rules ORDER BY updated_at DESC").all();
     return { rules };
   });
 
   app.delete("/api/category-rules", async (req, reply) => {
+    const db = req.userDb;
     const pattern = String(req.query.pattern || "").trim();
     if (!pattern) {
       reply.code(400);
@@ -196,9 +182,8 @@ module.exports = function registerFeatures(app, db, helpers = {}) {
     return { ok: true };
   });
 
-  // Grava um snapshot de patrimônio (chamado ao final de cada sync).
-  // Evita duplicados: no máximo 1 snapshot a cada 30 minutos.
-  return async function registrarSnapshot() {
+  // Grava um snapshot de patrimônio para o banco de um usuário específico.
+  return async function registrarSnapshot(db) {
     try {
       const ultimo = db.prepare("SELECT recorded_at FROM wealth_history ORDER BY recorded_at DESC LIMIT 1").get();
       if (ultimo) {
@@ -208,12 +193,12 @@ module.exports = function registerFeatures(app, db, helpers = {}) {
 
       let saldo = 0;
       if (typeof helpers.saldoTotal === "function") {
-        const s = await Promise.resolve(helpers.saldoTotal());
+        const s = await Promise.resolve(helpers.saldoTotal(db));
         saldo = s && typeof s === "object" ? (s.total || 0) : Number(s) || 0;
       }
       let inv = 0;
       if (typeof helpers.investimentos === "function") {
-        const lista = await Promise.resolve(helpers.investimentos());
+        const lista = await Promise.resolve(helpers.investimentos(db));
         inv = Array.isArray(lista) ? lista.reduce((a, i) => a + (i.balance || 0), 0) : 0;
       }
 

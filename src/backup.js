@@ -1,7 +1,9 @@
 // ============================================================
 // src/backup.js
-// Backup seguro do SQLite em 2 ambientes (HD Local + Google Drive)
-// + Download do banco (.db) e exportação CSV de todos os dados
+// Backup seguro multi-usuário em 2 ambientes (HD Local + Google Drive)
+//   - Admin: backup completo de master.db + todos os usuários ativos
+//   - Usuário comum: backup isolado APENAS do próprio banco (.db + Drive próprio)
+//   - Download .db e exportação CSV sempre restritos a req.userDb
 // ============================================================
 
 const fs = require("node:fs");
@@ -20,7 +22,6 @@ function toCSV(headers, rows) {
   for (const row of rows) {
     lines.push(row.map(csvEscape).join(","));
   }
-  // BOM UTF-8 garante acentuação correta ao abrir no Excel/Numbers
   return "\uFEFF" + lines.join("\r\n");
 }
 
@@ -34,12 +35,12 @@ function hojeISO(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function listarArquivosBackup(dir) {
+function listarArquivosBackup(dir, prefixRegex = /^fini-.*\.db$/i) {
   try {
     if (!dir || !fs.existsSync(dir)) return [];
     return fs
       .readdirSync(dir)
-      .filter((f) => /^fini-backup-.*\.db$/i.test(f))
+      .filter((f) => prefixRegex.test(f))
       .map((name) => {
         const full = path.join(dir, name);
         const st = fs.statSync(full);
@@ -51,20 +52,20 @@ function listarArquivosBackup(dir) {
   }
 }
 
-function limparAntigos(dir, keep = 15) {
-  const arqs = listarArquivosBackup(dir);
+function limparAntigos(dir, keep = 15, prefixRegex = /^fini-.*\.db$/i) {
+  const arqs = listarArquivosBackup(dir, prefixRegex);
   for (let i = keep; i < arqs.length; i++) {
     try {
       fs.unlinkSync(path.join(dir, arqs[i].name));
-    } catch { /* ignorar erro de remoção */ }
+    } catch { /* noop */ }
   }
 }
 
-module.exports = function registerBackup(app, db, helpers = {}) {
+module.exports = function registerBackup(app, masterStore, userDbManager, helpers = {}) {
   const defaultLocal = path.join(__dirname, "..", "backups", "local");
   const defaultCloudPath = "/app/backups/gdrive";
 
-  function getEnvConfig() {
+  function getServerEnvConfig() {
     const localDir = (process.env.BACKUP_DIR_LOCAL || defaultLocal).trim();
     const cloudDirEnv = (process.env.BACKUP_DIR_CLOUD || "").trim();
     const cloudDir = cloudDirEnv || (fs.existsSync(defaultCloudPath) ? defaultCloudPath : "");
@@ -74,17 +75,21 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     return { localDir, cloudDir, cloudWebhookUrl, cloudWebhookToken, keep };
   }
 
-  function gerarSnapshotTemporario() {
-    const fname = `fini-backup-${formatTimestampFile()}.db`;
+  function getUserLocalBackupDir(userId) {
+    const { localDir } = getServerEnvConfig();
+    return path.join(localDir, "users", userId);
+  }
+
+  function gerarSnapshotTemporario(db, prefix = "fini-backup") {
+    const fname = `${prefix}-${formatTimestampFile()}.db`;
     const tmpPath = path.join(os.tmpdir(), fname);
     if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-    // VACUUM INTO gera uma cópia íntegra, consistente e desfragmentada mesmo em modo WAL
     const escaped = tmpPath.replace(/'/g, "''");
     db.exec(`VACUUM INTO '${escaped}'`);
     return { fname, tmpPath };
   }
 
-  function salvarEmDestino(tmpPath, fname, dir, keep, label) {
+  function salvarEmDestino(tmpPath, fname, dir, keep, label, prefixRegex = /^fini-.*\.db$/i) {
     if (!dir) {
       return {
         label,
@@ -100,8 +105,8 @@ module.exports = function registerBackup(app, db, helpers = {}) {
       const destPath = path.join(dir, fname);
       fs.copyFileSync(tmpPath, destPath);
       const st = fs.statSync(destPath);
-      limparAntigos(dir, keep);
-      const files = listarArquivosBackup(dir);
+      limparAntigos(dir, keep, prefixRegex);
+      const files = listarArquivosBackup(dir, prefixRegex);
       return {
         label,
         configured: true,
@@ -177,15 +182,29 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     }
   }
 
-  async function executarBackup(origem = "manual") {
-    const { localDir, cloudDir, cloudWebhookUrl, cloudWebhookToken, keep } = getEnvConfig();
+  async function executarBackupUsuario(user, userDb, origem = "manual") {
+    const { keep } = getServerEnvConfig();
+    const userLocalDir = getUserLocalBackupDir(user.id);
+    const bkpCfg = masterStore.getUserBackupConfig(user) || {};
+    const webhookUrl = String(bkpCfg.webhookUrl || "").trim();
+    const webhookToken = String(bkpCfg.webhookToken || "").trim();
+    const prefix = `fini-backup-${user.id}`;
+    const regex = new RegExp(`^fini-backup-${user.id}-.*\\.db$`, "i");
+
     let tmp = null;
     try {
-      tmp = gerarSnapshotTemporario();
-      const localRes = salvarEmDestino(tmp.tmpPath, tmp.fname, localDir, keep, "HD Local");
-      const cloudRes = cloudWebhookUrl
-        ? await salvarEmWebhook(tmp.tmpPath, tmp.fname, cloudWebhookUrl, cloudWebhookToken, keep)
-        : salvarEmDestino(tmp.tmpPath, tmp.fname, cloudDir, keep, "Google Drive");
+      tmp = gerarSnapshotTemporario(userDb, prefix);
+      const localRes = salvarEmDestino(tmp.tmpPath, tmp.fname, userLocalDir, keep, "Cópia no Servidor", regex);
+      const cloudRes = webhookUrl
+        ? await salvarEmWebhook(tmp.tmpPath, tmp.fname, webhookUrl, webhookToken, keep)
+        : {
+            label: "Google Drive Pessoal",
+            mode: "webhook",
+            configured: false,
+            ok: false,
+            dir: null,
+            error: "Opcional: configure seu webhook do Google Drive em Configurações → Perfil & Backup.",
+          };
 
       const status = {
         origem,
@@ -194,9 +213,9 @@ module.exports = function registerBackup(app, db, helpers = {}) {
         local: localRes,
         cloud: cloudRes,
       };
-      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('backup_last_status', ?)").run(JSON.stringify(status));
+      userDb.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('backup_last_status', ?)").run(JSON.stringify(status));
       if (localRes.ok || cloudRes.ok) {
-        db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('backup_last_date', ?)").run(hojeISO());
+        userDb.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('backup_last_date', ?)").run(hojeISO());
       }
       return status;
     } finally {
@@ -206,12 +225,121 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     }
   }
 
-  async function executarBackupAutomatico() {
+  async function executarBackupServidor(origem = "manual") {
+    const { localDir, cloudDir, cloudWebhookUrl, cloudWebhookToken, keep } = getServerEnvConfig();
+    const snapshots = [];
+    const ts = formatTimestampFile();
+    let localRes = { label: "HD Local", configured: true, ok: false, dir: localDir, error: null };
+    let cloudRes = { label: "Google Drive", configured: Boolean(cloudDir || cloudWebhookUrl), ok: false, dir: cloudWebhookUrl ? "Google Drive (Webhook)" : (cloudDir || null), error: null };
+
     try {
-      const ultimaData = db.prepare("SELECT value FROM meta WHERE key = 'backup_last_date'").get()?.value;
+      // 1. Snapshot de master.db
+      const masterTmp = path.join(os.tmpdir(), `fini-master-${ts}.db`);
+      if (fs.existsSync(masterTmp)) fs.unlinkSync(masterTmp);
+      masterStore.masterDb.exec(`VACUUM INTO '${masterTmp.replace(/'/g, "''")}'`);
+      snapshots.push({ tmpPath: masterTmp, fname: `fini-master-${ts}.db`, regex: /^fini-master-.*\.db$/i, isMaster: true });
+
+      // 2. Snapshot de cada usuário ativo
+      const users = masterStore.listUsers().filter((u) => u.active);
+      for (const u of users) {
+        const udb = userDbManager.getUserDb(u.id);
+        const fname = u.id === "admin"
+          ? `fini-backup-${ts}.db`
+          : `fini-backup-${u.id}-${ts}.db`;
+        const tmpPath = path.join(os.tmpdir(), fname);
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+        udb.exec(`VACUUM INTO '${tmpPath.replace(/'/g, "''")}'`);
+        snapshots.push({
+          tmpPath,
+          fname,
+          userId: u.id,
+          regex: u.id === "admin" ? /^fini-backup-\d{4}-.*\.db$/i : new RegExp(`^fini-backup-${u.id}-.*\\.db$`, "i"),
+        });
+      }
+
+      // 3. Salva no destino local + nuvem
+      let localOkCount = 0;
+      let cloudOkCount = 0;
+      let lastLocalFile = null;
+      let lastCloudFile = null;
+      const errosLocal = [];
+      const errosCloud = [];
+
+      for (const s of snapshots) {
+        const lRes = salvarEmDestino(s.tmpPath, s.fname, localDir, keep, "HD Local", s.regex);
+        if (lRes.ok) {
+          localOkCount++;
+          lastLocalFile = lRes;
+        } else if (lRes.error) {
+          errosLocal.push(`${s.fname}: ${lRes.error}`);
+        }
+
+        const cRes = cloudWebhookUrl
+          ? await salvarEmWebhook(s.tmpPath, s.fname, cloudWebhookUrl, cloudWebhookToken, keep)
+          : salvarEmDestino(s.tmpPath, s.fname, cloudDir, keep, "Google Drive", s.regex);
+        if (cRes.ok) {
+          cloudOkCount++;
+          lastCloudFile = cRes;
+        } else if (cRes.error && cRes.configured) {
+          errosCloud.push(`${s.fname}: ${cRes.error}`);
+        }
+      }
+
+      localRes = {
+        label: "HD Local",
+        configured: true,
+        ok: localOkCount > 0 && errosLocal.length === 0,
+        dir: localDir,
+        file: lastLocalFile ? lastLocalFile.file : null,
+        sizeBytes: lastLocalFile ? lastLocalFile.sizeBytes : 0,
+        filesCount: listarArquivosBackup(localDir).length,
+        databasesBackedUp: localOkCount,
+        lastAt: new Date().toISOString(),
+        error: errosLocal.length ? errosLocal.join("; ") : null,
+      };
+
+      cloudRes = {
+        label: "Google Drive",
+        mode: cloudWebhookUrl ? "webhook" : "folder",
+        configured: Boolean(cloudDir || cloudWebhookUrl),
+        ok: cloudOkCount > 0 && errosCloud.length === 0,
+        dir: lastCloudFile ? lastCloudFile.dir : (cloudWebhookUrl ? "Google Drive (Webhook)" : (cloudDir || null)),
+        file: lastCloudFile ? lastCloudFile.file : null,
+        sizeBytes: lastCloudFile ? lastCloudFile.sizeBytes : 0,
+        filesCount: lastCloudFile ? lastCloudFile.filesCount : null,
+        databasesBackedUp: cloudOkCount,
+        lastAt: new Date().toISOString(),
+        error: errosCloud.length ? errosCloud.join("; ") : (!cloudDir && !cloudWebhookUrl ? "Pasta não configurada no ambiente" : null),
+      };
+
+      const status = {
+        origem,
+        executedAt: new Date().toISOString(),
+        keep,
+        totalDatabases: snapshots.length,
+        local: localRes,
+        cloud: cloudRes,
+      };
+      masterStore.setMeta("backup_last_status", JSON.stringify(status));
+      if (localRes.ok || cloudRes.ok) {
+        masterStore.setMeta("backup_last_date", hojeISO());
+      }
+      return status;
+    } finally {
+      for (const s of snapshots) {
+        if (s.tmpPath && fs.existsSync(s.tmpPath)) {
+          try { fs.unlinkSync(s.tmpPath); } catch { /* noop */ }
+        }
+      }
+    }
+  }
+
+  async function executarBackupAutomaticoServidor() {
+    try {
+      const ultimaData = masterStore.getMeta("backup_last_date");
       if (ultimaData === hojeISO()) return null;
-      const res = await executarBackup("automatico");
-      console.log(`Backup automático executado: Local=${res.local.ok ? "OK" : res.local.error} | Google Drive=${res.cloud.ok ? "OK" : res.cloud.error}`);
+      const res = await executarBackupServidor("automatico");
+      console.log(`Backup automático executado (${res.totalDatabases} bancos): Local=${res.local.ok ? "OK" : res.local.error} | Google Drive=${res.cloud.ok ? "OK" : res.cloud.error}`);
       return res;
     } catch (err) {
       console.error("Erro no backup automático:", err.message);
@@ -219,38 +347,81 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     }
   }
 
-  // GET /api/backup/status -> configuração dos 2 ambientes + histórico recente
-  app.get("/api/backup/status", async () => {
-    const { localDir, cloudDir, cloudWebhookUrl, keep } = getEnvConfig();
+  function inspecionarDir(dir, prefixRegex = /^fini-.*\.db$/i) {
+    if (!dir) return { configured: false, writable: false, mode: "folder", dir: null, files: [] };
+    let writable = false;
+    try {
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.accessSync(dir, fs.constants.W_OK);
+      writable = true;
+    } catch { writable = false; }
+    return {
+      configured: true,
+      writable,
+      mode: "folder",
+      dir,
+      files: listarArquivosBackup(dir, prefixRegex).slice(0, 10),
+    };
+  }
+
+  // GET /api/backup/status
+  app.get("/api/backup/status", async (req) => {
+    const { localDir, cloudDir, cloudWebhookUrl, keep } = getServerEnvConfig();
+
+    if (req.user && req.user.role === "admin") {
+      let lastStatus = null;
+      try {
+        const raw = masterStore.getMeta("backup_last_status");
+        if (raw) lastStatus = JSON.parse(raw);
+      } catch { /* noop */ }
+
+      const cloudInfo = cloudWebhookUrl
+        ? {
+            configured: true,
+            writable: true,
+            mode: "webhook",
+            dir: (lastStatus && lastStatus.cloud && lastStatus.cloud.dir) || "Google Drive (Webhook)",
+            files: lastStatus && lastStatus.cloud && lastStatus.cloud.file
+              ? [{
+                  name: lastStatus.cloud.file,
+                  sizeBytes: lastStatus.cloud.sizeBytes || 0,
+                  mtimeIso: lastStatus.cloud.lastAt || lastStatus.executedAt,
+                }]
+              : [],
+            filesCount: lastStatus && lastStatus.cloud ? lastStatus.cloud.filesCount : null,
+          }
+        : inspecionarDir(cloudDir);
+
+      return {
+        scope: "admin",
+        keep,
+        local: inspecionarDir(localDir),
+        cloud: cloudInfo,
+        lastStatus,
+      };
+    }
+
+    // Usuário comum: vê SOMENTE o próprio backup isolado
+    const userLocalDir = getUserLocalBackupDir(req.user.id);
+    const regex = new RegExp(`^fini-backup-${req.user.id}-.*\\.db$`, "i");
+    const bkpCfg = masterStore.getUserBackupConfig(req.user) || {};
+    const userWebhookUrl = String(bkpCfg.webhookUrl || "").trim();
     let lastStatus = null;
     try {
-      const raw = db.prepare("SELECT value FROM meta WHERE key = 'backup_last_status'").get()?.value;
+      const raw = req.userDb.prepare("SELECT value FROM meta WHERE key = 'backup_last_status'").get()?.value;
       if (raw) lastStatus = JSON.parse(raw);
-    } catch { /* ignorar JSON inválido */ }
+    } catch { /* noop */ }
 
-    const inspecionarDir = (dir) => {
-      if (!dir) return { configured: false, writable: false, mode: "folder", dir: null, files: [] };
-      let writable = false;
-      try {
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.accessSync(dir, fs.constants.W_OK);
-        writable = true;
-      } catch { writable = false; }
-      return {
-        configured: true,
-        writable,
-        mode: "folder",
-        dir,
-        files: listarArquivosBackup(dir).slice(0, 10),
-      };
-    };
+    const userLocalInfo = inspecionarDir(userLocalDir, regex);
+    // Não expõe caminhos absolutos do servidor para usuários comuns
+    userLocalInfo.dir = "Armazenamento isolado da sua conta";
 
-    const cloudInfo = cloudWebhookUrl
+    const cloudInfo = userWebhookUrl
       ? {
           configured: true,
           writable: true,
           mode: "webhook",
-          dir: (lastStatus && lastStatus.cloud && lastStatus.cloud.dir) || "Google Drive (Webhook)",
+          dir: (lastStatus && lastStatus.cloud && lastStatus.cloud.dir) || "Google Drive Pessoal (Webhook)",
           files: lastStatus && lastStatus.cloud && lastStatus.cloud.file
             ? [{
                 name: lastStatus.cloud.file,
@@ -260,27 +431,31 @@ module.exports = function registerBackup(app, db, helpers = {}) {
             : [],
           filesCount: lastStatus && lastStatus.cloud ? lastStatus.cloud.filesCount : null,
         }
-      : inspecionarDir(cloudDir);
+      : { configured: false, writable: false, mode: "webhook", dir: null, files: [] };
 
     return {
+      scope: "user",
       keep,
-      local: inspecionarDir(localDir),
+      local: userLocalInfo,
       cloud: cloudInfo,
       lastStatus,
     };
   });
 
-  // POST /api/backup/run -> dispara backup imediato nos 2 ambientes
-  app.post("/api/backup/run", async () => {
-    const res = await executarBackup("manual");
-    return res;
+  // POST /api/backup/run
+  app.post("/api/backup/run", async (req) => {
+    if (req.user && req.user.role === "admin") {
+      return executarBackupServidor("manual");
+    }
+    return executarBackupUsuario(req.user, req.userDb, "manual");
   });
 
-  // GET /api/backup/download-db -> baixa cópia íntegra atual do SQLite
-  app.get("/api/backup/download-db", async (_req, reply) => {
+  // GET /api/backup/download-db -> baixa SOMENTE o SQLite do usuário logado
+  app.get("/api/backup/download-db", async (req, reply) => {
     let tmp = null;
     try {
-      tmp = gerarSnapshotTemporario();
+      const prefix = req.user.id === "admin" ? "fini-backup" : `fini-backup-${req.user.id}`;
+      tmp = gerarSnapshotTemporario(req.userDb, prefix);
       const buf = fs.readFileSync(tmp.tmpPath);
       reply.header("Content-Type", "application/octet-stream");
       reply.header("Content-Disposition", `attachment; filename="${tmp.fname}"`);
@@ -292,12 +467,13 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     }
   });
 
-  // GET /api/export/:tipo -> exportação CSV
+  // GET /api/export/:tipo -> exportação CSV isolada de req.userDb
   app.get("/api/export/:tipo", async (req, reply) => {
+    const db = req.userDb;
     const tipo = String(req.params.tipo || "").toLowerCase();
     const tag = hojeISO();
     let csv = "";
-    let filename = `fini-${tipo}-${tag}.csv`;
+    const filename = `fini-${tipo}-${tag}.csv`;
 
     if (tipo === "transacoes") {
       const rows = db.prepare(`
@@ -310,17 +486,8 @@ module.exports = function registerBackup(app, db, helpers = {}) {
       csv = toCSV(
         ["Data", "Conta", "Instituição", "Categoria", "Edição Manual", "Estabelecimento", "Descrição", "Valor", "Parcela", "Total Parcelas", "Status"],
         rows.map((r) => [
-          r.date,
-          r.conta || "",
-          r.institution || "",
-          r.category,
-          r.manual ? "Sim" : "Não",
-          r.merchant || "",
-          r.description || "",
-          r.amount,
-          r.installment_number ?? "",
-          r.total_installments ?? "",
-          r.status || "",
+          r.date, r.conta || "", r.institution || "", r.category, r.manual ? "Sim" : "Não",
+          r.merchant || "", r.description || "", r.amount, r.installment_number ?? "", r.total_installments ?? "", r.status || "",
         ])
       );
     } else if (tipo === "operacoes") {
@@ -337,15 +504,12 @@ module.exports = function registerBackup(app, db, helpers = {}) {
       );
     } else if (tipo === "posicoes") {
       const data = typeof helpers.calcularCarteira === "function"
-        ? helpers.calcularCarteira(true)
+        ? helpers.calcularCarteira(db, true)
         : { posicoes: [] };
       csv = toCSV(
         ["Ativo", "Classe", "Em Carteira", "Cotas", "Preço Médio (c/ taxas)", "Custo Total", "Valor Mercado", "Resultado", "Resultado %", "Proventos Totais", "YoC %"],
         (data.posicoes || []).map((p) => [
-          p.ativo,
-          p.classe,
-          p.emCarteira ? "Sim" : "Encerrada",
-          p.cotas,
+          p.ativo, p.classe, p.emCarteira ? "Sim" : "Encerrada", p.cotas,
           Number(p.precoMedio || 0).toFixed(4),
           Number(p.custoTotal || 0).toFixed(2),
           Number(p.valorMercadoAtual || 0).toFixed(2),
@@ -396,7 +560,7 @@ module.exports = function registerBackup(app, db, helpers = {}) {
       );
     } else {
       reply.code(400);
-      return { error: "Tipo de exportação inválido. Use: transacoes, operacoes, posicoes, proventos ou cobrancas." };
+      return { error: "Tipo de exportação inválido. Use: transacoes, operacoes, posicoes, proventos, faturas ou cobrancas." };
     }
 
     reply.header("Content-Type", "text/csv; charset=utf-8");
@@ -404,5 +568,5 @@ module.exports = function registerBackup(app, db, helpers = {}) {
     return reply.send(csv);
   });
 
-  return { executarBackup, executarBackupAutomatico };
+  return { executarBackupServidor, executarBackupUsuario, executarBackupAutomaticoServidor };
 };
