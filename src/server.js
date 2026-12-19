@@ -1,5 +1,5 @@
-require("dotenv").config();
 const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 const Fastify = require("fastify");
 const cors = require("@fastify/cors");
 const cron = require("node-cron");
@@ -175,7 +175,7 @@ function createApp({ autoSyncOnBoot = true, enableCron = true } = {}) {
   return { app, masterStore, userDbManager, runSyncForUser, runSyncAllUsers, backup };
 }
 
-if (require.main === module) {
+if (require.main === module || typeof PhusionPassenger !== "undefined") {
   const { app } = createApp({ autoSyncOnBoot: true, enableCron: true });
   const porta = Number(process.env.PORT) || 8181;
   if (typeof PhusionPassenger !== "undefined") {
