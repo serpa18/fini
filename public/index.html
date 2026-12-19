@@ -1476,6 +1476,7 @@
             <input type="checkbox" id="chkTaxasXP" checked>
             <span>Incluir taxas de corretagem</span>
           </label>
+          <button class="btn-sec" id="btnSyncOperacoesInv" title="Sincronizar ativos e compras/vendas das suas conexões">Sincronizar operações</button>
           <button id="btnNovaOperacaoInv">+ Nova operação</button>
         </div>
         <div id="invProvAcoesTopo" style="display:none;gap:10px;align-items:center;flex-wrap:wrap">
@@ -2945,6 +2946,7 @@ function renderInvestimentos(invRes, invInst, wealthHist = []) {
     grid = `
       <div class="painel">
         <div class="aviso">${svg(P.info, 16)} Nenhum investimento retornado pela sua conexão ainda. Se você usa Banco Inter ou outra corretora via Meu Pluggy, confirme no app do banco (Open Finance → Dados compartilhados) se a permissão de <strong>Investimentos</strong> foi autorizada no consentimento, e depois clique em <strong>Sincronizar</strong>.</div>
+        <div id="invDiagnosticoConexao" style="margin-top:10px;font-size:12.5px;color:var(--texto2)"></div>
       </div>`;
   }
 
@@ -2996,8 +2998,57 @@ function renderInvestimentos(invRes, invInst, wealthHist = []) {
       </div>`;
   }
 
-  container.innerHTML = header + grid + dist + wealthHtml + renderInstituicoes(invInst) + `
+  let ativosListaHtml = "";
+  if (invRes.length) {
+    ativosListaHtml = `
+      <div class="painel" style="margin-top:16px">
+        <h3 style="margin:0 0 2px">Ativos Sincronizados pela Conexão</h3>
+        <div class="desc" style="margin-bottom:12px">${invRes.length} ativo(s) encontrado(s) nas suas instituições conectadas</div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Ativo</th>
+                <th>Classe</th>
+                <th>Instituição</th>
+                <th style="text-align:right">Qtd</th>
+                <th style="text-align:right">Saldo Atual</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${invRes.map(inv => {
+                const cls = classificarInvestimento(inv);
+                const codeTxt = inv.code && String(inv.code).toUpperCase() !== String(inv.name || "").toUpperCase()
+                  ? `<div class="cat-sub">${escHtml(inv.code)}</div>` : "";
+                const qtdTxt = Number(inv.quantity) > 0 ? fmtQtd(inv.quantity) : "—";
+                return `
+                  <tr>
+                    <td><div style="font-weight:700">${escHtml(inv.name || inv.code || "Ativo")}</div>${codeTxt}</td>
+                    <td><span class="inv-classe-pill" style="color:${cls.cor};background:${cls.cor}1f">${escHtml(cls.chave)}</span></td>
+                    <td style="color:var(--texto2)">${escHtml(inv.institution || "—")}</td>
+                    <td style="text-align:right">${qtdTxt}</td>
+                    <td style="text-align:right;font-weight:700">${fmt(inv.balance || 0)}</td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  container.innerHTML = header + grid + dist + ativosListaHtml + wealthHtml + renderInstituicoes(invInst) + `
     <div class="inv-footer">${svg(P.lock, 14)} Dados sincronizados do Pluggy via Open Finance Brasil</div>`;
+
+  if (!invRes.length) {
+    fetch("/api/syncinfo").then(r => r.json()).then(si => {
+      const box = document.getElementById("invDiagnosticoConexao");
+      if (!box || !si.lastSyncSummary || !Array.isArray(si.lastSyncSummary.items)) return;
+      box.innerHTML = "<strong>Diagnóstico do último sync:</strong> " +
+        si.lastSyncSummary.items.map(it =>
+          `${escHtml(it.institution)} (${escHtml(it.status)}): ${it.accountsCount} conta(s), ${it.investmentsCount} investimento(s)${it.notices?.length ? " — " + escHtml(it.notices.join("; ")) : ""}`
+        ).join(" • ");
+    }).catch(() => {});
+  }
 
   if (document.getElementById("investimentos").classList.contains("ativa")) {
     renderGraficoDist();
@@ -3666,6 +3717,7 @@ function renderTabelaOperacoes() {
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                   <span style="font-weight:700">${escHtml(op.ativo)}</span>${fracBadge}
                   <span class="inv-classe-pill" style="color:${cor};background:${cor}1f">${escHtml(op.classe)}</span>
+                  ${op.origem === "pluggy" ? `<span class="adm-badge info" style="font-size:10px;padding:1px 6px">Pluggy</span>` : ""}
                 </div>
                 ${op.observacoes ? `<div class="cat-sub">${escHtml(op.observacoes)}</div>` : ""}
               </td>
@@ -4890,11 +4942,35 @@ document.getElementById("invTabelaProventos").addEventListener("click", async (e
   }
 });
 
+document.getElementById("btnSyncOperacoesInv").addEventListener("click", async () => {
+  const btn = document.getElementById("btnSyncOperacoesInv");
+  btn.disabled = true;
+  btn.textContent = "Sincronizando…";
+  try {
+    const r = await fetch("/api/carteira/sincronizar", { method: "POST" }).then(x => x.json());
+    await carregarCarteira();
+    if (typeof carregarVisao === "function") carregarVisao().catch(() => {});
+    if (r.skipped && r.reason) {
+      alert(r.reason);
+    } else if (r.error) {
+      alert("Erro ao sincronizar: " + r.error);
+    } else {
+      alert(`Sincronização concluída: ${r.investmentsCount || 0} investimento(s) verificado(s), ${r.totalOperacoes || 0} operação(ões) na carteira.`);
+    }
+  } catch (err) {
+    alert("Erro ao sincronizar operações: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sincronizar operações";
+  }
+});
+
 document.getElementById("btnSyncProventosInv").addEventListener("click", async () => {
   const btn = document.getElementById("btnSyncProventosInv");
   btn.disabled = true;
-  btn.textContent = "Importando…";
+  btn.textContent = "Sincronizando…";
   try {
+    await fetch("/api/sync", { method: "POST" }).catch(() => {});
     const r = await fetch("/api/proventos/sincronizar", { method: "POST" }).then(x => x.json());
     await carregarProventos();
     alert(`Sincronização concluída: ${r.novos || 0} novo(s) provento(s) importado(s) das suas conexões.`);

@@ -131,7 +131,10 @@ function transacoesRecentes(db, limit = 8) {
 
 function investimentos(db) {
   return db.prepare(
-    "SELECT id, name, type, subtype, code, balance FROM investments WHERE COALESCE(balance, 0) > 0"
+    `SELECT id, name, type, subtype, code, balance, institution, quantity, unit_value, amount_original, inv_date
+     FROM investments
+     WHERE COALESCE(balance, 0) > 0
+     ORDER BY balance DESC`
   ).all();
 }
 
@@ -153,11 +156,17 @@ function syncInfo(db) {
   const consents = Object.keys(meta).filter((k) => k.startsWith("consent_")).map((k) => meta[k]).sort();
   const statuses = Object.keys(meta).filter((k) => k.startsWith("status_")).map((k) => meta[k]);
 
+  let lastSyncSummary = null;
+  if (meta.last_sync_summary) {
+    try { lastSyncSummary = JSON.parse(meta.last_sync_summary); } catch { lastSyncSummary = null; }
+  }
+
   return {
     lastSyncAt: meta.last_sync_at || null,
     consentExpiresAt: consents.length ? consents[0] : null,
     statuses,
     itens: consents.length,
+    lastSyncSummary,
   };
 }
 

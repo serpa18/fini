@@ -156,6 +156,15 @@ function createApp({ autoSyncOnBoot = true, enableCron = true } = {}) {
     return { ok: true, ...res };
   });
 
+  app.post("/api/carteira/sincronizar", async (req, reply) => {
+    const res = await runSyncForUser(req.user.id, true);
+    if (res && res.error) {
+      return reply.code(502).send({ ok: false, error: res.error });
+    }
+    const totalOperacoes = Number(req.userDb.prepare("SELECT COUNT(*) AS n FROM inv_operacoes").get().n) || 0;
+    return { ok: true, ...res, totalOperacoes };
+  });
+
   // ===== Rotas de configurações do usuário e administração =====
   registerUsersRoutes(app, masterStore, userDbManager, { runSyncForUser });
 

@@ -256,7 +256,9 @@ async function syncUser(db, pluggyConfig) {
      VALUES (?,?,?,?,?,?,?,?,?,?,?)`
   );
   const upCard = db.prepare("INSERT OR REPLACE INTO credit_cards (id, name, brand, balance) VALUES (?,?,?,?)");
-  const upInv = db.prepare("INSERT OR REPLACE INTO investments (id, name, type, subtype, code, balance, item_id, institution) VALUES (?,?,?,?,?,?,?,?)");
+  const upInv = db.prepare(
+    "INSERT OR REPLACE INTO investments (id, name, type, subtype, code, balance, item_id, institution, quantity, unit_value, amount_original, inv_date, inv_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+  );
   const upBill = db.prepare(
     "INSERT OR REPLACE INTO bills (id, card_id, due_date, close_date, total_amount, minimum_payment, status) VALUES (?,?,?,?,?,?,?)"
   );
@@ -266,20 +268,27 @@ async function syncUser(db, pluggyConfig) {
   let txCount = 0;
   let investmentsCount = 0;
   const notices = [];
+  const summaryItems = [];
 
   for (const itemEntry of items) {
     const itemId = itemEntry.itemId;
     let produtos = [];
     let institution = itemEntry.name || null;
+    let itemStatus = "UNKNOWN";
+    let itemInvCount = 0;
+    const itemNotices = [];
     try {
       const det = await pluggy.getItemDetails(itemId);
       produtos = det.products || [];
       if (!institution) institution = det.connector?.name || null;
+      itemStatus = det.status || "UPDATED";
       if (det.consentExpiresAt) setMeta.run(`consent_${itemId}`, det.consentExpiresAt);
       if (det.lastUpdatedAt) setMeta.run(`last_update_${itemId}`, det.lastUpdatedAt);
       if (det.status) setMeta.run(`status_${itemId}`, det.status);
     } catch (err) {
-      notices.push("detalhes da conexão " + itemId + ": " + err.message);
+      const msg = "detalhes da conexão " + itemId + ": " + err.message;
+      notices.push(msg);
+      itemNotices.push(msg);
     }
 
     const accounts = await pluggy.getAccountsByItem(itemId);
@@ -376,35 +385,108 @@ async function syncUser(db, pluggyConfig) {
         const ignoradosProv = new Set(
           db.prepare("SELECT tx_id FROM inv_proventos_ignorados").all().map((r) => r.tx_id)
         );
+        const ignoradasOp = new Set(
+          db.prepare("SELECT pluggy_tx_id FROM inv_operacoes_ignoradas").all().map((r) => r.pluggy_tx_id)
+        );
+        const chkOpPluggy = db.prepare("SELECT 1 FROM inv_operacoes WHERE pluggy_tx_id = ? LIMIT 1");
+        const chkOpManual = db.prepare(
+          "SELECT 1 FROM inv_operacoes WHERE pluggy_tx_id IS NULL AND UPPER(ativo) = UPPER(?) AND tipo = ? AND mes_ano = ? AND ABS(cotas - ?) < 0.01 LIMIT 1"
+        );
+        const chkQualquerOpAtivo = db.prepare("SELECT 1 FROM inv_operacoes WHERE UPPER(ativo) = UPPER(?) LIMIT 1");
+        const insOp = db.prepare(`
+          INSERT OR IGNORE INTO inv_operacoes
+            (ativo, ticker_original, classe, tipo, cotas, preco_unitario, taxa_corretagem, valor_bruto, mes_ano, ordem_cronologica, observacoes, pluggy_tx_id, origem)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pluggy')
+        `);
+        let nextOrd = Number(db.prepare("SELECT COALESCE(MAX(ordem_cronologica), 0) AS m FROM inv_operacoes").get().m) || 0;
+
+        const ativosParaTx = [];
         const ativosComSaldo = [];
 
         for (const i of inv) {
-          const bal =
-            (Number.isFinite(Number(i.balance)) && Number(i.balance) > 0 ? Number(i.balance) : null) ??
-            (Number.isFinite(Number(i.amount)) && Number(i.amount) > 0 ? Number(i.amount) : null) ??
-            (Number.isFinite(Number(i.amountOriginal)) && Number(i.amountOriginal) > 0 ? Number(i.amountOriginal) : null) ??
-            (Number(i.quantity) > 0 && Number(i.value) > 0 ? Number((Number(i.quantity) * Number(i.value)).toFixed(2)) : 0);
+          const invStatus = String(i.status || "").toUpperCase();
+          const isResgatado = invStatus === "TOTAL_WITHDRAWAL";
+          const bal = isResgatado
+            ? 0
+            : (Number.isFinite(Number(i.balance)) && Number(i.balance) > 0 ? Number(i.balance) : null) ??
+              (Number.isFinite(Number(i.amount)) && Number(i.amount) > 0 ? Number(i.amount) : null) ??
+              (Number.isFinite(Number(i.amountOriginal)) && Number(i.amountOriginal) > 0 ? Number(i.amountOriginal) : null) ??
+              (Number(i.quantity) > 0 && Number(i.value) > 0 ? Number((Number(i.quantity) * Number(i.value)).toFixed(2)) : 0);
           const code = i.code || i.isin || i.number || "";
-          upInv.run(i.id, i.name || "", i.type || "", i.subtype || "", code, bal, itemId, institution);
+          const qty = Number.isFinite(Number(i.quantity)) && Number(i.quantity) > 0 ? Number(i.quantity) : null;
+          const unitVal = Number.isFinite(Number(i.value)) && Number(i.value) > 0 ? Number(i.value) : null;
+          const amtOrig = Number.isFinite(Number(i.amountOriginal)) && Number(i.amountOriginal) > 0 ? Number(i.amountOriginal) : null;
+          const invDate = i.date || i.issueDate || null;
+
+          upInv.run(i.id, i.name || "", i.type || "", i.subtype || "", code, bal, itemId, institution, qty, unitVal, amtOrig, invDate, i.status || null);
           investmentsCount++;
-          if (bal > 0) ativosComSaldo.push(i);
+          itemInvCount++;
+          if (bal > 0 && !isResgatado) {
+            ativosComSaldo.push({ ...i, _bal: bal, _code: code, _qty: qty, _amtOrig: amtOrig, _invDate: invDate });
+          }
+          ativosParaTx.push(i);
         }
 
-        // Auto-importa proventos vindos de /investments/{id}/transactions (até 40 ativos)
-        for (const invItem of ativosComSaldo.slice(0, 40)) {
+        // Auto-importa proventos e compras/vendas reais de /investments/{id}/transactions (até 60 ativos)
+        for (const invItem of ativosParaTx.slice(0, 60)) {
           try {
             const invTxs = await pluggy.getInvestmentTransactions(invItem.id);
             if (!Array.isArray(invTxs) || !invTxs.length) continue;
             const rawTicker = invItem.code || invItem.name || "ATIVO";
             const infoAtivo = classificarAtivoB3(rawTicker);
+
             for (const t of invTxs) {
+              if (!t || !t.id) continue;
               const tType = String(t.type || "").toUpperCase();
               const movType = String(t.movementType || "").toUpperCase();
               const desc = String(t.description || "").trim();
               const descUpper = desc.toUpperCase();
-              const amt = Math.abs(Number(t.amount) || 0);
-              if (amt <= 0 || !t.id) continue;
+              const amt = Math.abs(Number(t.amount || t.netAmount || 0));
+              if (amt <= 0) continue;
 
+              // 1) Compra / Venda -> inv_operacoes (com anti-duplicidade com histórico manual/planilha)
+              if (tType === "BUY" || tType === "SELL") {
+                const pluggyOpId = `invop:${t.id}`;
+                if (ignoradasOp.has(pluggyOpId)) continue;
+                if (chkOpPluggy.get(pluggyOpId)) continue;
+
+                const tipoOp = tType === "SELL" ? "venda" : "compra";
+                const cotas = Math.abs(Number(t.quantity) || 0) || 1;
+                const valorBruto = amt > 0 ? amt : Number((cotas * Math.abs(Number(t.value) || 0)).toFixed(2));
+                if (valorBruto <= 0) continue;
+                const precoUnit = Number(t.value) > 0 ? Number(t.value) : Number((valorBruto / cotas).toFixed(6));
+                const mesAno = String(t.tradeDate || t.date || "").slice(0, 7) || new Date().toISOString().slice(0, 7);
+
+                if (chkOpManual.get(infoAtivo.ativo, tipoOp, mesAno, cotas)) continue;
+
+                const exp = t.expenses || {};
+                const taxaReal = Number((
+                  (Number(exp.brokerageFee) || 0) +
+                  (Number(exp.settlementFee) || 0) +
+                  (Number(exp.stockExchangeFee) || 0) +
+                  (Number(exp.tradingAssetsNoticeFee) || 0) +
+                  (Number(exp.clearingFee) || 0)
+                ).toFixed(2));
+
+                nextOrd++;
+                insOp.run(
+                  infoAtivo.ativo,
+                  infoAtivo.tickerOriginal,
+                  infoAtivo.classe,
+                  tipoOp,
+                  cotas,
+                  precoUnit,
+                  Math.max(0, taxaReal),
+                  valorBruto,
+                  mesAno,
+                  nextOrd,
+                  `Importado via ${institution || "Pluggy"}`,
+                  pluggyOpId
+                );
+                continue;
+              }
+
+              // 2) Proventos -> inv_proventos
               const txId = `invtx:${t.id}`;
               if (ignoradosProv.has(txId)) continue;
 
@@ -448,20 +530,64 @@ async function syncUser(db, pluggyConfig) {
             // mantém sync resiliente se a instituição não expor movimentações do ativo
           }
         }
+
+        // Fallback: cria posição inicial para ativos com saldo positivo sem nenhuma operação registrada
+        for (const invItem of ativosComSaldo) {
+          const rawTicker = invItem._code || invItem.name || "ATIVO";
+          const infoAtivo = classificarAtivoB3(rawTicker);
+          const posId = `invpos:${invItem.id}`;
+          if (ignoradasOp.has(posId)) continue;
+          if (chkQualquerOpAtivo.get(infoAtivo.ativo)) continue;
+
+          const cotas = invItem._qty || 1;
+          const valorBruto = invItem._amtOrig || invItem._bal;
+          const precoUnit = Number((valorBruto / cotas).toFixed(6));
+          const mesAno = String(invItem._invDate || new Date().toISOString()).slice(0, 7);
+
+          nextOrd++;
+          insOp.run(
+            infoAtivo.ativo,
+            infoAtivo.tickerOriginal,
+            infoAtivo.classe,
+            "compra",
+            cotas,
+            precoUnit,
+            0,
+            valorBruto,
+            mesAno,
+            nextOrd,
+            `Posição sincronizada (${institution || "Pluggy"})`,
+            posId
+          );
+        }
       }
     } catch (err) {
       const msg = String(err.message || "");
       if (!msg.includes("HTTP 403") && !msg.includes("HTTP 404")) {
         notices.push("investimentos: " + msg);
+        itemNotices.push("investimentos: " + msg);
+      } else {
+        itemNotices.push("instituição não expôs investimentos (" + (msg.includes("403") ? "403" : "404") + ")");
       }
     }
+
+    summaryItems.push({
+      institution: institution || "Instituição",
+      status: itemStatus,
+      accountsCount: accounts.length,
+      investmentsCount: itemInvCount,
+      products: produtos,
+      notices: itemNotices,
+    });
   }
 
-  setMeta.run("last_sync_at", new Date().toISOString());
+  const syncedAt = new Date().toISOString();
+  setMeta.run("last_sync_at", syncedAt);
+  setMeta.run("last_sync_summary", JSON.stringify({ syncedAt, items: summaryItems }));
 
   console.log(`Sincronizado: ${totalAccounts} contas, ${txCount} transações, ${investmentsCount} investimentos`);
   for (const n of notices) console.log("Observação:", n);
-  return { skipped: false, totalAccounts, txCount, investmentsCount, notices };
+  return { skipped: false, totalAccounts, txCount, investmentsCount, notices, summary: summaryItems };
 }
 
 module.exports = {

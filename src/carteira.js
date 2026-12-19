@@ -515,10 +515,14 @@ function registerCarteira(app) {
     return { ok: true, id };
   });
 
-  // DELETE /api/carteira/operacoes/:id -> remove uma operação
+  // DELETE /api/carteira/operacoes/:id -> remove uma operação (e evita reimportar se veio do Pluggy)
   app.delete("/api/carteira/operacoes/:id", async (req) => {
     const db = req.userDb;
     const id = Number(req.params.id);
+    const atual = db.prepare("SELECT pluggy_tx_id FROM inv_operacoes WHERE id = ?").get(id);
+    if (atual && atual.pluggy_tx_id) {
+      db.prepare("INSERT OR IGNORE INTO inv_operacoes_ignoradas (pluggy_tx_id) VALUES (?)").run(atual.pluggy_tx_id);
+    }
     db.prepare("DELETE FROM inv_operacoes WHERE id = ?").run(id);
     return { ok: true };
   });

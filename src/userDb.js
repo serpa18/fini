@@ -178,7 +178,12 @@ function initUserSchema(db) {
       mes_ano TEXT NOT NULL,
       ordem_cronologica INTEGER DEFAULT 0,
       observacoes TEXT,
+      pluggy_tx_id TEXT,
+      origem TEXT DEFAULT 'manual',
       created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS inv_operacoes_ignoradas (
+      pluggy_tx_id TEXT PRIMARY KEY
     );
 
     -- Proventos (proventos.js)
@@ -213,6 +218,16 @@ function initUserSchema(db) {
   if (!colsInv.includes("institution")) db.exec("ALTER TABLE investments ADD COLUMN institution TEXT");
   if (!colsInv.includes("subtype")) db.exec("ALTER TABLE investments ADD COLUMN subtype TEXT");
   if (!colsInv.includes("code")) db.exec("ALTER TABLE investments ADD COLUMN code TEXT");
+  if (!colsInv.includes("quantity")) db.exec("ALTER TABLE investments ADD COLUMN quantity REAL");
+  if (!colsInv.includes("unit_value")) db.exec("ALTER TABLE investments ADD COLUMN unit_value REAL");
+  if (!colsInv.includes("amount_original")) db.exec("ALTER TABLE investments ADD COLUMN amount_original REAL");
+  if (!colsInv.includes("inv_date")) db.exec("ALTER TABLE investments ADD COLUMN inv_date TEXT");
+  if (!colsInv.includes("inv_status")) db.exec("ALTER TABLE investments ADD COLUMN inv_status TEXT");
+
+  const colsOp = db.prepare("PRAGMA table_info(inv_operacoes)").all().map((c) => c.name);
+  if (!colsOp.includes("pluggy_tx_id")) db.exec("ALTER TABLE inv_operacoes ADD COLUMN pluggy_tx_id TEXT");
+  if (!colsOp.includes("origem")) db.exec("ALTER TABLE inv_operacoes ADD COLUMN origem TEXT DEFAULT 'manual'");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_inv_operacoes_pluggy_tx ON inv_operacoes(pluggy_tx_id) WHERE pluggy_tx_id IS NOT NULL");
 
   const colsTx = db.prepare("PRAGMA table_info(transactions)").all().map((c) => c.name);
   if (!colsTx.includes("installment_number")) db.exec("ALTER TABLE transactions ADD COLUMN installment_number INTEGER");
