@@ -7,7 +7,7 @@
 ![Docker](https://img.shields.io/badge/Docker-GHCR%20%2B%20Watchtower-2496ED?logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-10B981?labelColor=0A0C10)
 
-Painel financeiro pessoal **auto-hospedado** e **multi-usuário com bancos fisicamente isolados**, com o novo visual **Fini Bento Pro** (**Dark Obsidiana** & **Light Mercury**) e ícone geométrico **Bento**. Conectado a bancos e corretoras via **Open Finance (Pluggy)**, reúne investimentos multi-corretora (preço médio, operações e proventos), controle de cobranças de clientes, paleta de comandos (`⌘K`), **PWA instalável** e **backup automático em dois ambientes** (HD local + Google Drive).
+Painel financeiro pessoal **auto-hospedado** (com **Binance e Mercado Bitcoin** via API somente leitura) e **multi-usuário com bancos fisicamente isolados**, com o novo visual **Fini Bento Pro** (**Dark Obsidiana** & **Light Mercury**) e ícone geométrico **Bento**. Conectado a bancos e corretoras via **Open Finance (Pluggy)**, reúne investimentos multi-corretora (preço médio, operações e proventos), controle de cobranças de clientes, paleta de comandos (`⌘K`), **PWA instalável** e **backup automático em dois ambientes** (HD local + Google Drive).
 
 > **Nota de privacidade:** todas as capturas de tela abaixo foram geradas com **dados 100% fictícios** de demonstração.
 
@@ -86,6 +86,13 @@ Painel financeiro pessoal **auto-hospedado** e **multi-usuário com bancos fisic
 - **Operações & Preço Médio**: importação automática de operações `BUY`/`SELL` de `/investments/{id}/transactions` (com fallback de posição inicial, filtro contra `TOTAL_WITHDRAWAL` e anti-duplicidade com registros manuais), cálculo de **Preço Médio**, taxas por corretora e **Simulador de Venda** (lucro líquido e IR estimado).
 - **Proventos**: controle de dividendos, FIIs, JCP e aluguel (BTC), com **auto-importação Pluggy/B3** (incluindo extração de `cotas_base` do padrão Inter/B3), **deduplicação semântica automática** (`deduplicarProventosPluggy`, evitando duplicidade entre extrato bancário e `invtx:`), filtros padronizados por ano/tipo/ativo e cálculo de **Yield on Cost (YoC)** global e por papel.
 
+### Criptoativos (Binance & Mercado Bitcoin)
+- Integração **somente leitura** por usuário, configurada em **Configurações → Cripto** (ou `⌘K` → *Configurar Cripto*), com passo a passo, botão **Testar** e **Desconectar** para cada corretora.
+- **Binance:** saldos de **Spot + Simple Earn (Flexível e Bloqueado) + Funding**, com proteção contra contagem dupla de tokens `LD*`. Use uma API Key com **apenas `Enable Reading`**.
+- **Mercado Bitcoin (API v4):** autenticação via `/api/v4/authorize`, saldos por conta e cotações em BRL (com fallback público da Binance). Use uma chave **Somente Leitura**.
+- Conversão automática para **BRL**, filtro de poeira (`< R$ 1`), soma no **Patrimônio Total** e na classe `Criptoativos` de **Investimentos / Por Instituição**, com posição inicial em **Operações & Preço Médio** (sem taxa).
+- Chaves cifradas em **AES-256-GCM** no `master.db` (a `apiSecret` nunca volta ao navegador); desconectar remove os saldos da corretora e a limpeza do Pluggy nunca apaga ativos `crypto:*`.
+
 ### Cobranças & Controle de Clientes
 - Gestão independente de contratos **recorrentes** e cobranças **avulsas**.
 - Navegação rápida entre meses (`‹` / `›`), incluindo liberação antecipada de **janeiro do ano seguinte**.
@@ -141,6 +148,7 @@ fini/
 │   ├── categorizer.js              # Categorização automática de transações
 │   ├── cobrancas.js                # Contratos, avulsos, extras/descontos (± Ajuste)
 │   ├── crypto.js                   # Criptografia AES-256-GCM de credenciais
+│   ├── cryptoExchanges.js          # Binance e Mercado Bitcoin (API somente leitura, BRL)
 │   ├── db.js                       # Compatibilidade legada
 │   ├── features.js                 # Orçamentos, patrimônio e regras manuais
 │   ├── masterDb.js                 # Banco central (usuários, convites e migração)
