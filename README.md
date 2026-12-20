@@ -5,9 +5,9 @@
 ![SQLite](https://img.shields.io/badge/SQLite-WAL%20(node%3Asqlite)-003B57?logo=sqlite&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-iOS%20%26%20Android-5A0FC8?logo=pwa&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-GHCR%20%2B%20Watchtower-2496ED?logo=docker&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-FFF6E8?labelColor=0A0A0A)
+![License](https://img.shields.io/badge/License-MIT-10B981?labelColor=0A0C10)
 
-Painel financeiro pessoal **auto-hospedado** com visual **Lumen Obsidian Private**, conectado a bancos e corretoras via **Open Finance (Pluggy)**, com gestão de investimentos (preço médio e proventos), controle de cobranças de clientes, autenticação blindada, **PWA instalável** e **backup automático em dois ambientes** (HD local + Google Drive).
+Painel financeiro pessoal **auto-hospedado** e **multi-usuário com bancos fisicamente isolados**, com o novo visual **Fini Bento Pro** (**Dark Obsidiana** & **Light Mercury**) e ícone geométrico **Bento**. Conectado a bancos e corretoras via **Open Finance (Pluggy)**, reúne investimentos multi-corretora (preço médio, operações e proventos), controle de cobranças de clientes, paleta de comandos (`⌘K`), **PWA instalável** e **backup automático em dois ambientes** (HD local + Google Drive).
 
 > **Nota de privacidade:** todas as capturas de tela abaixo foram geradas com **dados 100% fictícios** de demonstração.
 
@@ -15,8 +15,11 @@ Painel financeiro pessoal **auto-hospedado** com visual **Lumen Obsidian Private
 
 ## Capturas de Tela
 
-### Visão Geral (Desktop)
-![Fini — Visão Geral (Desktop)](docs/screenshots/visao-geral.png)
+### Visão Geral — **Dark Obsidiana** & **Light Mercury**
+
+| Dark Obsidiana (Padrão) | Light Mercury |
+| :---: | :---: |
+| ![Fini — Visão Geral Dark](docs/screenshots/visao-geral.png) | ![Fini — Visão Geral Light](docs/screenshots/visao-geral-light.png) |
 
 ### Principais Telas
 
@@ -37,16 +40,22 @@ Painel financeiro pessoal **auto-hospedado** com visual **Lumen Obsidian Private
 
 ## O que o Fini faz
 
-### Design **Lumen Obsidian Private** & Acessibilidade
-- Interface em preto OLED (`#000000` / `#0A0A0A`) com fio de luz champagne (`#FFF6E8`) e contraste **WCAG AA**.
-- Tipografia combinada: **Montserrat**, **Inter** e **JetBrains Mono** (`tabular-nums` para alinhamento perfeito de valores monetários).
-- **Layout Mobile 100% alinhado**, com topo compacto em linha única e barra de navegação inferior fixa.
-- **Modo Privacidade (`👁`)**: oculta instantaneamente saldos, valores e receitas na tela com um único toque.
+### Design **Fini Bento Pro** (Dark & Light) & Acessibilidade
+- **Dois temas com contraste WCAG AA**: **Dark Obsidiana** (`#0A0C10`, padrão) e **Light Mercury** (`#F7F7F5`) com alternância no topo, persistência em `localStorage` e adaptação automática de cores, bordas e grades de todos os gráficos (`Chart.js`).
+- **Topbar horizontal em pills** + **Paleta de Comandos (`⌘K` / `Ctrl+K`)** para buscar transações, navegar entre telas ou acionar tema, privacidade, sincronização e backup pelo teclado.
+- **Bento Grid assimétrico na Visão Geral**:
+  - `Patrimônio Total` com gráfico evolutivo e seletor **`1M | 3M | 6M | 1A | Tudo`** (eixo X inteligente por mês, dia ou horário).
+  - `Gastos do mês` (rosca + atalho `Categorias →`).
+  - `Fluxo do Mês` com sparkline de poupança.
+  - `Cobranças & Faturas` e `Últimas Movimentações`.
+- **Tipografia combinada**: **Montserrat**, **Inter** e **JetBrains Mono** (`tabular-nums` para alinhamento perfeito de valores monetários).
+- **Mobile-first**: barra inferior fixa com 5 abas espaçosas (`Início`, `Movimentos`, `Investir`, `Cobranças`, `Faturas`) e indicador ativo centralizado.
+- **Modo Privacidade (`👁`)**: oculta instantaneamente saldos, patrimônio, receitas e movimentações com um clique.
 
-### PWA Instalável (iOS e Android)
-- Pronto para instalar na tela inicial como aplicativo nativo (`public/manifest.json`, `public/sw.js`, `public/apple-touch-icon.png` 180×180, `public/icon-192.png` e `public/icon-512.png`).
-- Service Worker configurado para cachear **apenas assets estáticos** — rotas `/api/*` nunca são armazenadas em cache.
-- Suporte a `viewport-fit=cover` e `safe-area-inset` para iPhone (notch/Dynamic Island e barra de gestos).
+### PWA Instalável (iOS e Android) com Ícone Bento
+- Novo **ícone geométrico Bento** em todos os tamanhos (`public/favicon.svg`, `public/apple-touch-icon.png`, `public/apple-touch-icon-bento.png` 180×180, `public/icon-192.png` e `public/icon-512.png`).
+- Service Worker (`public/sw.js`, `fini-static-v3`) em modo **network-first** para navegação, manifest e ícones (evitando cache antigo no iOS) — rotas `/api/*` **nunca** são cacheadas.
+- Suporte completo a `viewport-fit=cover` e `env(safe-area-inset-top / bottom / left / right)` para iPhone com Dynamic Island / notch e barra de gestos.
 
 ### Multi-Usuário com Bancos Isolados & Convites
 - **Isolamento físico total:** cada usuário possui seu próprio banco SQLite (`data/users/<id>/fini.db`), impossibilitando vazamento ou mistura de dados entre contas.
@@ -62,20 +71,20 @@ Painel financeiro pessoal **auto-hospedado** com visual **Lumen Obsidian Private
 - Rate-limit (`429`) contra força bruta após tentativas repetidas.
 - Redirecionamento `301` de HTTP → HTTPS em produção, CORS restritivo, `X-Frame-Options: DENY`, `X-Robots-Tag: noindex, nofollow` e `public/robots.txt`.
 
-### Visão Geral, Transações & Edição de Categorias
+### Visão Geral, Transações & Sincronização Inteligente
 - Consolidação multi-bancos e multi-corretoras via Pluggy (Open Finance), com sincronização manual e automática diária às 03:00 (`node-cron`).
-- Saldo consolidado com centavos, variação mensal, poupança acumulada, ranking de despesas, assinaturas recorrentes e insights do mês.
-- Fallback inteligente na virada de ano para gráficos e indicadores.
-- **Edição manual de categoria** em qualquer transação, com opção de criar regras **`"Aplicar sempre"`** (salvas em `tx_manual_overrides` e `tx_category_rules`, preservadas entre sincronizações).
+- **Limpeza automática de conexões removidas/reconectadas (`limparItensRemovidos`):** ao remover ou reconectar um banco com novo `Item ID`, contas, transações, faturas, investimentos, proventos e metadados órfãos do item antigo são removidos automaticamente — **preservando categorias manuais** migradas para a transação equivalente na conta ativa.
+- **Classificação automática de transferências internas:** pagamentos de fatura e movimentações entre contas/aplicações (`Aplicação - CDB`, `Débito B3 - Nota Bov`, etc.) são classificados como `Transferências` e não distorcem receitas/despesas.
+- **Edição manual de categoria** em qualquer transação, com opção de criar regras **`"Aplicar sempre"`** (`tx_manual_overrides` e `tx_category_rules`).
 
 ### Faturas de Cartão
 - Acompanhamento direto das **faturas abertas** por cartão, exibindo valor total, pagamento mínimo, fechamento e vencimento.
-- *(A antiga aba de compras parceladas foi removida para manter a interface enxuta e focada no fluxo real de caixa.)*
 
-### Investimentos, Operações & Proventos
-- **Visão Geral**: patrimônio investido consolidado, alocação por classe de ativo e por instituição, além de gráfico de evolução patrimonial (`wealth_history`).
-- **Operações & Preço Médio**: registro de compras e vendas com cálculo automático de **Preço Médio**, taxa de corretagem padrão XP e **Simulador de Venda** (lucro líquido e IR estimado). *(A antiga opção de restaurar planilha foi removida.)*
-- **Proventos**: controle de dividendos, FIIs, JCP e aluguel (BTC), com **auto-importação da XP/Pluggy**, filtros padronizados por ano/tipo/ativo e cálculo de **Yield on Cost (YoC)** global e por papel.
+### Investimentos, Operações & Proventos (Multi-Corretora)
+- **Suporte multi-corretora** (Banco Inter, XP, Nubank, BTG e demais instituições Pluggy), com paginação em `/v2/investments` e diagnóstico individual de sincronização por banco.
+- **Visão Geral**: patrimônio investido consolidado, alocação por classe de ativo e por instituição, lista de ativos e evolução patrimonial (`wealth_history`).
+- **Operações & Preço Médio**: importação automática de operações `BUY`/`SELL` de `/investments/{id}/transactions` (com fallback de posição inicial, filtro contra `TOTAL_WITHDRAWAL` e anti-duplicidade com registros manuais), cálculo de **Preço Médio**, taxas por corretora e **Simulador de Venda** (lucro líquido e IR estimado).
+- **Proventos**: controle de dividendos, FIIs, JCP e aluguel (BTC), com **auto-importação Pluggy/B3** (incluindo extração de `cotas_base` do padrão Inter/B3), **deduplicação semântica automática** (`deduplicarProventosPluggy`, evitando duplicidade entre extrato bancário e `invtx:`), filtros padronizados por ano/tipo/ativo e cálculo de **Yield on Cost (YoC)** global e por papel.
 
 ### Cobranças & Controle de Clientes
 - Gestão independente de contratos **recorrentes** e cobranças **avulsas**.
@@ -103,23 +112,25 @@ Painel financeiro pessoal **auto-hospedado** com visual **Lumen Obsidian Private
 fini/
 ├── .github/workflows/
 │   └── docker-publish.yml          # Build & publish automático no GHCR
-├── data/                           # Banco SQLite local (ignorado no Git)
+├── data/                           # Bancos SQLite isolados (ignorado no Git)
 ├── docs/screenshots/               # Capturas de tela (dados fictícios)
 │   ├── cobrancas.png
 │   ├── investimentos.png
 │   ├── login.png
 │   ├── mobile.png
 │   ├── proventos.png
+│   ├── visao-geral-light.png
 │   └── visao-geral.png
 ├── public/
+│   ├── apple-touch-icon-bento.png  # Ícone iOS Bento com cache-bust (180×180)
 │   ├── apple-touch-icon.png        # Ícone iOS (180×180)
-│   ├── favicon.svg
+│   ├── favicon.svg                 # Ícone geométrico Bento (SVG)
 │   ├── icon-192.png                # Ícone PWA (192×192)
 │   ├── icon-512.png                # Ícone PWA (512×512)
-│   ├── index.html                  # SPA (Lumen Obsidian Private)
-│   ├── manifest.json               # Manifesto PWA
+│   ├── index.html                  # SPA (Fini Bento Pro — Dark/Light + ⌘K)
+│   ├── manifest.json               # Manifesto PWA (?v=3)
 │   ├── robots.txt                  # Bloqueio de indexação
-│   └── sw.js                       # Service Worker (sem cache de /api/*)
+│   └── sw.js                       # Service Worker v3 (network-first p/ assets)
 ├── scripts/
 │   └── gdrive-backup-webhook.gs    # Webhook Apps Script para backup no Drive
 ├── src/
@@ -133,10 +144,10 @@ fini/
 │   ├── db.js                       # Compatibilidade legada
 │   ├── features.js                 # Orçamentos, patrimônio e regras manuais
 │   ├── masterDb.js                 # Banco central (usuários, convites e migração)
-│   ├── pluggy.js                   # Cliente Pluggy por usuário + teste de conexão
-│   ├── proventos.js                # Proventos, auto-importação XP/Pluggy e YoC
-│   ├── server.js                   # Servidor Fastify multi-usuário + Passenger
-│   ├── sync.js                     # Sincronização isolada e preservação de overrides
+│   ├── pluggy.js                   # Cliente Pluggy multi-corretora + paginação
+│   ├── proventos.js                # Proventos, extração B3, dedupe e YoC
+│   ├── server.js                   # Servidor Fastify (LiteSpeed & Passenger)
+│   ├── sync.js                     # Sync isolado, limpeza de órfãos e overrides
 │   ├── userDb.js                   # Gerenciador SQLite isolado por usuário (LRU)
 │   └── usersRoutes.js              # Rotas /api/me/* e /api/admin/*
 ├── .dockerignore
@@ -155,7 +166,7 @@ fini/
 
 ### Pré-requisitos
 - **Node.js 24+** (obrigatório para o módulo nativo `node:sqlite`)
-- Conta na [Pluggy](https://www.pluggy.ai/) com `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e ao menos um `PLUGGY_ITEM_ID`
+- Conta na [Pluggy](https://www.pluggy.ai/) com `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e ao menos um `PLUGGY_ITEM_ID` *(ou uso manual sem banco no onboarding)*
 
 ### 1. Rodando localmente
 
@@ -181,9 +192,9 @@ node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))'
 
 ---
 
-### 2. Hospedagem Web / cPanel (CloudLinux + Phusion Passenger)
+### 2. Hospedagem Web / cPanel (LiteSpeed `lsnode.js` & Phusion Passenger)
 
-O `src/server.js` detecta automaticamente o ambiente **`PhusionPassenger`** e ajusta o `listen()`.
+O `src/server.js` carrega o `.env` relativo a `__dirname` e é compatível tanto com **LiteSpeed (`lsnode.js`, ex.: Turbo Cloud)** quanto com **Phusion Passenger** (use `FINI_SKIP_AUTO_START=1` apenas para importar o módulo sem iniciar o servidor).
 
 1. No cPanel, acesse **Setup Node.js App** e crie uma aplicação com:
    - **Node.js version:** `24.x`
