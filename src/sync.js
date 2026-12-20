@@ -255,6 +255,119 @@ function aplicarCorrecaoHistoricaCategorias(db) {
   }
 }
 
+// Remove contas, transações, faturas, investimentos, proventos e metas órfãos de itens Pluggy removidos/reconectados.
+function limparItensRemovidos(db, activeItemIds) {
+  if (!Array.isArray(activeItemIds) || activeItemIds.length === 0) {
+    return { accountsRemoved: 0, txRemoved: 0, billsRemoved: 0, invRemoved: 0, provRemoved: 0, metaRemoved: 0 };
+  }
+  const activeSet = new Set(activeItemIds.filter(Boolean));
+  const placeholders = [...activeSet].map(() => "?").join(",");
+
+  let accountsRemoved = 0;
+  let txRemoved = 0;
+  let billsRemoved = 0;
+  let invRemoved = 0;
+  let provRemoved = 0;
+  let metaRemoved = 0;
+
+  db.exec("BEGIN");
+  try {
+    const orphanAccounts = db.prepare(
+      `SELECT id FROM accounts WHERE item_id IS NOT NULL AND item_id NOT IN (${placeholders})`
+    ).all(...activeSet);
+    const orphanAccountIds = orphanAccounts.map((r) => r.id);
+
+    if (orphanAccountIds.length > 0) {
+      const accPlaceholders = orphanAccountIds.map(() => "?").join(",");
+
+      // Preserva categorias manuais migrando para a transação equivalente na conta ativa
+      const manualOrphans = db.prepare(
+        `SELECT id, date, amount, description, category
+         FROM transactions
+         WHERE account_id IN (${accPlaceholders}) AND COALESCE(manual_category, 0) = 1`
+      ).all(...orphanAccountIds);
+
+      if (manualOrphans.length > 0) {
+        const findActiveMatch = db.prepare(
+          `SELECT id FROM transactions
+           WHERE account_id NOT IN (${accPlaceholders})
+             AND date = ? AND amount = ? AND description = ?
+             AND COALESCE(manual_category, 0) = 0
+           LIMIT 1`
+        );
+        const updActiveCat = db.prepare(
+          "UPDATE transactions SET category = ?, manual_category = 1 WHERE id = ?"
+        );
+        const upsertOverride = db.prepare(
+          "INSERT OR REPLACE INTO tx_manual_overrides (tx_id, category, updated_at) VALUES (?, ?, datetime('now'))"
+        );
+        for (const mo of manualOrphans) {
+          const match = findActiveMatch.get(...orphanAccountIds, mo.date, mo.amount, mo.description);
+          if (match) {
+            updActiveCat.run(mo.category, match.id);
+            try { upsertOverride.run(match.id, mo.category); } catch (_) {}
+          }
+        }
+      }
+
+      const delProv = db.prepare(
+        `DELETE FROM inv_proventos
+         WHERE origem = 'pluggy'
+           AND tx_id IN (SELECT id FROM transactions WHERE account_id IN (${accPlaceholders}))`
+      ).run(...orphanAccountIds);
+      provRemoved = Number(delProv.changes) || 0;
+
+      const delTx = db.prepare(
+        `DELETE FROM transactions WHERE account_id IN (${accPlaceholders})`
+      ).run(...orphanAccountIds);
+      txRemoved = Number(delTx.changes) || 0;
+
+      const delBills = db.prepare(
+        `DELETE FROM bills WHERE card_id IN (${accPlaceholders})`
+      ).run(...orphanAccountIds);
+      billsRemoved = Number(delBills.changes) || 0;
+
+      const delAcc = db.prepare(
+        `DELETE FROM accounts WHERE id IN (${accPlaceholders})`
+      ).run(...orphanAccountIds);
+      accountsRemoved = Number(delAcc.changes) || 0;
+    }
+
+    const delInv = db.prepare(
+      `DELETE FROM investments WHERE item_id IS NOT NULL AND item_id NOT IN (${placeholders})`
+    ).run(...activeSet);
+    invRemoved = Number(delInv.changes) || 0;
+
+    const metaRows = db.prepare(
+      "SELECT key FROM meta WHERE key LIKE 'consent_%' OR key LIKE 'last_update_%' OR key LIKE 'status_%'"
+    ).all();
+    const delMeta = db.prepare("DELETE FROM meta WHERE key = ?");
+    for (const r of metaRows) {
+      let suffix = null;
+      if (r.key.startsWith("consent_")) suffix = r.key.slice("consent_".length);
+      else if (r.key.startsWith("last_update_")) suffix = r.key.slice("last_update_".length);
+      else if (r.key.startsWith("status_")) suffix = r.key.slice("status_".length);
+      if (suffix && !activeSet.has(suffix)) {
+        delMeta.run(r.key);
+        metaRemoved++;
+      }
+    }
+
+    db.exec("COMMIT");
+  } catch (err) {
+    try { db.exec("ROLLBACK"); } catch (_) {}
+    throw err;
+  }
+
+  if (accountsRemoved || txRemoved || billsRemoved || invRemoved || provRemoved || metaRemoved) {
+    console.log(
+      `Limpeza de itens removidos: ${accountsRemoved} conta(s), ${txRemoved} transação(ões), ` +
+      `${billsRemoved} fatura(s), ${invRemoved} investimento(s), ${provRemoved} provento(s), ${metaRemoved} meta(s)`
+    );
+  }
+  return { accountsRemoved, txRemoved, billsRemoved, invRemoved, provRemoved, metaRemoved };
+}
+
 async function syncUser(db, pluggyConfig) {
   if (!pluggyConfig || !pluggyConfig.clientId || !pluggyConfig.clientSecret) {
     return { skipped: true, reason: "Credenciais Pluggy não configuradas." };
@@ -400,6 +513,9 @@ async function syncUser(db, pluggyConfig) {
             (tx_id, ativo, classe, tipo, valor, cotas_base, valor_por_cota, data_pagamento, mes_ano, origem, descricao)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pluggy', ?)
         `);
+        const chkProvSem = db.prepare(
+          "SELECT 1 FROM inv_proventos WHERE UPPER(ativo) = UPPER(?) AND data_pagamento = ? AND ABS(valor - ?) < 0.02 LIMIT 1"
+        );
         const ignoradosProv = new Set(
           db.prepare("SELECT tx_id FROM inv_proventos_ignorados").all().map((r) => r.tx_id)
         );
@@ -531,6 +647,8 @@ async function syncUser(db, pluggyConfig) {
               const cotasBase = Number(t.quantity) > 0 ? Number(t.quantity) : null;
               const vpc = cotasBase ? Number((amt / cotasBase).toFixed(6)) : null;
 
+              if (chkProvSem.get(infoAtivo.ativo, dataPag, amt)) continue;
+
               insInvProv.run(
                 txId,
                 infoAtivo.ativo,
@@ -599,6 +717,8 @@ async function syncUser(db, pluggyConfig) {
     });
   }
 
+  limparItensRemovidos(db, items.map((x) => x.itemId).filter(Boolean));
+
   const syncedAt = new Date().toISOString();
   setMeta.run("last_sync_at", syncedAt);
   setMeta.run("last_sync_summary", JSON.stringify({ syncedAt, items: summaryItems }));
@@ -610,6 +730,7 @@ async function syncUser(db, pluggyConfig) {
 
 module.exports = {
   syncUser,
+  limparItensRemovidos,
   norm,
   normalizarPadraoRegra,
   isFaturaPayment,

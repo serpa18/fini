@@ -195,6 +195,51 @@ function registerProventos(app, carteiraHelpers = {}) {
     return [...set];
   }
 
+  function deduplicarProventosPluggy(db) {
+    const rows = db.prepare(
+      "SELECT id, tx_id, ativo, tipo, valor, cotas_base, data_pagamento FROM inv_proventos WHERE origem = 'pluggy' ORDER BY id ASC"
+    ).all();
+    if (rows.length < 2) return 0;
+
+    const activeTxIds = new Set(db.prepare("SELECT id FROM transactions").all().map((r) => r.id));
+    const grupos = new Map();
+    for (const r of rows) {
+      const key = `${String(r.ativo || "").toUpperCase()}|${String(r.data_pagamento || "")}|${Number(r.valor || 0).toFixed(2)}`;
+      if (!grupos.has(key)) grupos.set(key, []);
+      grupos.get(key).push(r);
+    }
+
+    const toDelete = [];
+    for (const list of grupos.values()) {
+      if (list.length < 2) continue;
+      const scored = list.map((r) => {
+        let score = 0;
+        if (r.tx_id && activeTxIds.has(r.tx_id)) score += 4;
+        if (r.tx_id && !String(r.tx_id).startsWith("invtx:")) score += 2;
+        if (r.cotas_base !== null && Number(r.cotas_base) > 0) score += 2;
+        if (r.tipo && r.tipo !== "Rendimento") score += 1;
+        return { r, score };
+      });
+      scored.sort((a, b) => (b.score - a.score) || (a.r.id - b.r.id));
+      for (let i = 1; i < scored.length; i++) {
+        toDelete.push(scored[i].r.id);
+      }
+    }
+
+    if (!toDelete.length) return 0;
+    const del = db.prepare("DELETE FROM inv_proventos WHERE id = ?");
+    db.exec("BEGIN");
+    try {
+      for (const id of toDelete) del.run(id);
+      db.exec("COMMIT");
+    } catch (err) {
+      try { db.exec("ROLLBACK"); } catch (_) {}
+      throw err;
+    }
+    console.log(`Deduplicação de proventos: ${toDelete.length} registro(s) duplicado(s) removido(s)`);
+    return toDelete.length;
+  }
+
   function importarDeTransacoes(db) {
     const knownTickers = obterTickersConhecidos(db);
     const ignorados = new Set(
@@ -209,10 +254,24 @@ function registerProventos(app, carteiraHelpers = {}) {
         (tx_id, ativo, classe, tipo, valor, cotas_base, valor_por_cota, data_pagamento, mes_ano, origem, descricao)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pluggy', ?)
     `);
+    const chkTxId = db.prepare("SELECT 1 FROM inv_proventos WHERE tx_id = ? LIMIT 1");
+    const chkProvSem = db.prepare(
+      "SELECT id, tx_id, cotas_base FROM inv_proventos WHERE UPPER(ativo) = UPPER(?) AND data_pagamento = ? AND ABS(valor - ?) < 0.02 LIMIT 1"
+    );
     const updCotas = db.prepare(`
       UPDATE inv_proventos
       SET cotas_base = ?, valor_por_cota = ?
       WHERE tx_id = ? AND origem = 'pluggy' AND cotas_base IS NULL
+    `);
+    const updCotasById = db.prepare(`
+      UPDATE inv_proventos
+      SET cotas_base = ?, valor_por_cota = ?
+      WHERE id = ? AND origem = 'pluggy' AND cotas_base IS NULL
+    `);
+    const upgradeInvTx = db.prepare(`
+      UPDATE inv_proventos
+      SET tx_id = ?, tipo = ?, cotas_base = COALESCE(?, cotas_base), valor_por_cota = COALESCE(?, valor_por_cota), descricao = COALESCE(?, descricao)
+      WHERE id = ?
     `);
 
     let inseridos = 0;
@@ -227,6 +286,21 @@ function registerProventos(app, carteiraHelpers = {}) {
         const valor = Number(tx.amount) || 0;
         const vpc = parsed.cotas_base ? Number((valor / parsed.cotas_base).toFixed(6)) : null;
 
+        if (chkTxId.get(tx.id)) {
+          if (parsed.cotas_base) updCotas.run(parsed.cotas_base, vpc, tx.id);
+          continue;
+        }
+
+        const existente = chkProvSem.get(parsed.ativo, dataPag, valor);
+        if (existente) {
+          if (String(existente.tx_id || "").startsWith("invtx:")) {
+            upgradeInvTx.run(tx.id, parsed.tipo, parsed.cotas_base, vpc, tx.description || null, existente.id);
+          } else if (parsed.cotas_base && !existente.cotas_base) {
+            updCotasById.run(parsed.cotas_base, vpc, existente.id);
+          }
+          continue;
+        }
+
         const r = ins.run(
           tx.id,
           parsed.ativo,
@@ -239,17 +313,14 @@ function registerProventos(app, carteiraHelpers = {}) {
           mesAno,
           tx.description || null
         );
-        if (r.changes > 0) {
-          inseridos++;
-        } else if (parsed.cotas_base) {
-          updCotas.run(parsed.cotas_base, vpc, tx.id);
-        }
+        if (r.changes > 0) inseridos++;
       }
       db.exec("COMMIT");
     } catch (err) {
       try { db.exec("ROLLBACK"); } catch (_) {}
       throw err;
     }
+    deduplicarProventosPluggy(db);
     return inseridos;
   }
 
