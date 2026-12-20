@@ -12,7 +12,17 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0A0C10" id="metaThemeColor">
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem("fini_theme") === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", t);
+    var m = document.getElementById("metaThemeColor");
+    if (m) m.setAttribute("content", t === "light" ? "#F7F7F5" : "#0A0C10");
+  } catch (e) {}
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
@@ -1170,25 +1180,540 @@
   .adm-badge.ok { background: rgba(52,211,153,.14); color: #34d399; }
   .adm-badge.off { background: rgba(244,63,94,.14); color: #fb7185; }
   .adm-badge.info { background: rgba(255,246,232,.12); color: #FFF6E8; }
+
+  /* =====================================================================
+     FINI BENTO PRO — Dark Obsidian (Padrão) + Light Mercury Swiss Porcelain
+     Top Bar horizontal em pills · Bento Grid · ⌘K · Mobile 5 itens
+     ===================================================================== */
+  :root,
+  html[data-theme="dark"] {
+    --bg: #0A0C10;
+    --bg2: #0F1218;
+    --bg-topbar: rgba(10, 12, 16, 0.86);
+    --card: #12151C;
+    --card-hover: #171B24;
+    --borda: rgba(255, 255, 255, 0.08);
+    --borda-forte: rgba(255, 255, 255, 0.14);
+    --borda-top: rgba(255, 246, 232, 0.18);
+    --texto: #F5F7FA;
+    --texto2: #949FB1;
+    --texto3: #6C7686;
+    --verde: #10B981;
+    --verde-soft: rgba(16, 185, 129, 0.12);
+    --vermelho: #FB7185;
+    --vermelho-soft: rgba(251, 113, 133, 0.12);
+    --accent-btn-bg: #F5F7FA;
+    --accent-btn-fg: #0A0C10;
+    --pill-wrap-bg: rgba(255, 255, 255, 0.04);
+    --pill-active-bg: #FFFFFF;
+    --pill-active-fg: #0A0C10;
+    --input-bg: #0E1117;
+    --row-hover: rgba(255, 255, 255, 0.03);
+    --shadow-card: none;
+    --glow: #FFF6E8;
+  }
+
+  html[data-theme="light"] {
+    --bg: #F7F7F5;
+    --bg2: #FFFFFF;
+    --bg-topbar: rgba(247, 247, 245, 0.88);
+    --card: #FFFFFF;
+    --card-hover: #FBFBFA;
+    --borda: #E6E6E2;
+    --borda-forte: #D4D4CE;
+    --borda-top: #E6E6E2;
+    --texto: #111111;
+    --texto2: #6B7280;
+    --texto3: #8B909A;
+    --verde: #059669;
+    --verde-soft: rgba(5, 150, 105, 0.10);
+    --vermelho: #DC2626;
+    --vermelho-soft: rgba(220, 38, 38, 0.09);
+    --accent-btn-bg: #111111;
+    --accent-btn-fg: #FFFFFF;
+    --pill-wrap-bg: #EEEEEA;
+    --pill-active-bg: #111111;
+    --pill-active-fg: #FFFFFF;
+    --input-bg: #F9F9F7;
+    --row-hover: rgba(0, 0, 0, 0.028);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03);
+    --glow: #111111;
+  }
+
+  html, body {
+    background: var(--bg) !important;
+    color: var(--texto) !important;
+    transition: background .18s ease, color .18s ease;
+  }
+
+  /* Layout: Top Bar + Canvas Central */
+  .layout {
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 100vh !important;
+    background: var(--bg) !important;
+  }
+
+  .sidebar {
+    width: 100% !important;
+    height: auto !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 60 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 14px !important;
+    padding: 12px 24px !important;
+    background: var(--bg-topbar) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid var(--borda) !important;
+  }
+
+  .sidebar .logo {
+    padding: 0 !important;
+    gap: 9px !important;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .sidebar .logo .nome {
+    font-family: Montserrat, Inter, sans-serif;
+    font-size: 17px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em;
+    color: var(--texto) !important;
+  }
+  .bento-logo-svg .b-bg { fill: #141820; stroke: rgba(255,255,255,0.14); stroke-width: 1.5; }
+  .bento-logo-svg .b-bar { fill: #FFFFFF; }
+  html[data-theme="light"] .bento-logo-svg .b-bg { fill: #111111; stroke: #111111; }
+  html[data-theme="light"] .bento-logo-svg .b-bar { fill: #FFFFFF; }
+  .bento-logo-svg .b-dot { fill: #10B981; }
+
+  .sidebar nav {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 2px !important;
+    padding: 4px !important;
+    border-radius: 999px !important;
+    background: var(--pill-wrap-bg) !important;
+    border: 1px solid var(--borda) !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sidebar nav::-webkit-scrollbar { display: none; }
+
+  .sidebar .nav-item {
+    padding: 7px 14px !important;
+    border-radius: 999px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    color: var(--texto2) !important;
+    background: transparent !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+    gap: 6px !important;
+  }
+  .sidebar .nav-item svg { display: none !important; }
+  .sidebar .nav-item:hover {
+    color: var(--texto) !important;
+    background: var(--row-hover) !important;
+  }
+  .sidebar .nav-item.ativo {
+    background: var(--pill-active-bg) !important;
+    color: var(--pill-active-fg) !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.12) !important;
+  }
+  .sidebar .nav-item.ativo::before { display: none !important; }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .btn-cmdk {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px !important;
+    border-radius: 999px !important;
+    background: var(--input-bg) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto2) !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+  }
+  .btn-cmdk:hover {
+    border-color: var(--borda-forte) !important;
+    color: var(--texto) !important;
+  }
+  .btn-cmdk kbd {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--pill-wrap-bg);
+    border: 1px solid var(--borda);
+    color: var(--texto2);
+  }
+
+  .sidebar .status-card { display: none !important; }
+
+  .conteudo {
+    width: 100% !important;
+    max-width: 1320px !important;
+    margin: 0 auto !important;
+    padding: 24px 28px 40px !important;
+  }
+
+  /* Header enxuto da página */
+  .topo {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    margin-bottom: 18px !important;
+  }
+  .topo h1 {
+    font-family: Montserrat, Inter, sans-serif;
+    font-size: 26px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em;
+    color: var(--texto) !important;
+  }
+  .subtitulo { color: var(--texto2) !important; font-size: 12.5px !important; }
+  .acoes { display: flex !important; align-items: center !important; gap: 8px !important; flex-wrap: nowrap; }
+
+  .btn-sec, .btn-ico, #btnPrivacidade, #btnBackupExport, #btnTema, #btnLogout, #btnConfigMobile {
+    background: var(--card) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto) !important;
+    border-radius: 10px !important;
+    box-shadow: var(--shadow-card) !important;
+  }
+  .btn-sec:hover, .btn-ico:hover, #btnTema:hover {
+    background: var(--card-hover) !important;
+    border-color: var(--borda-forte) !important;
+  }
+  #btnSync, #btnNovaOperacaoInv, #btnNovoProventoInv, #btnNovoCliente, .auth-submit, #bkpExecutar, #btnExecutarBackupAgora {
+    background: var(--accent-btn-bg) !important;
+    color: var(--accent-btn-fg) !important;
+    border: 1px solid var(--accent-btn-bg) !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    box-shadow: none !important;
+  }
+  #btnSync:hover { opacity: .9; }
+  #btnTema, #btnPrivacidade { width: 38px; height: 38px; min-width: 38px; padding: 0 !important; justify-content: center; }
+
+  .perfil {
+    background: var(--card) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto) !important;
+  }
+  .perfil:hover { border-color: var(--borda-forte) !important; background: var(--card-hover) !important; }
+
+  /* Bento Grid da Visão Geral */
+  .bento-top-grid {
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .bento-bottom-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .bento-card {
+    background: var(--card) !important;
+    border: 1px solid var(--borda) !important;
+    border-top-color: var(--borda-top) !important;
+    border-radius: 18px !important;
+    padding: 20px 22px !important;
+    box-shadow: var(--shadow-card) !important;
+    min-width: 0;
+  }
+  .bento-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--texto2);
+  }
+  .bento-hero-val {
+    font-family: "JetBrains Mono", Montserrat, monospace;
+    font-size: 38px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    color: var(--texto);
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bento-hero-val .centavos { font-size: 24px; color: var(--texto2); font-weight: 600; }
+  .bento-hero-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .bento-mini-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--pill-wrap-bg);
+    border: 1px solid var(--borda);
+    color: var(--texto2);
+    cursor: pointer;
+    transition: border-color .15s ease;
+  }
+  .bento-mini-pill:hover { border-color: var(--borda-forte); color: var(--texto); }
+  .bento-mini-pill strong { color: var(--texto); font-family: "JetBrains Mono", monospace; font-weight: 600; }
+  .bento-pat-canvas { height: 155px; margin-top: 14px; position: relative; }
+  .bento-period-bar {
+    display: inline-flex;
+    gap: 3px;
+    margin-top: 12px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--pill-wrap-bg);
+    border: 1px solid var(--borda);
+  }
+  .bento-period-btn {
+    padding: 4px 10px !important;
+    border-radius: 999px !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    background: transparent !important;
+    border: 0 !important;
+    color: var(--texto2) !important;
+    box-shadow: none !important;
+  }
+  .bento-period-btn.ativo {
+    background: var(--pill-active-bg) !important;
+    color: var(--pill-active-fg) !important;
+  }
+  .bento-fluxo-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 0;
+  }
+  .bento-fluxo-row + .bento-fluxo-row { border-top: 1px solid var(--borda); }
+  .bento-fluxo-val {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .bento-prog-track {
+    height: 7px;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--pill-wrap-bg);
+    overflow: hidden;
+    margin: 8px 0 6px;
+  }
+  .bento-prog-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--verde);
+    transition: width .3s ease;
+  }
+  .bento-clickable { cursor: pointer; transition: border-color .15s ease, background .15s ease; border-radius: 12px; padding: 8px; margin: -8px; }
+  .bento-clickable:hover { background: var(--row-hover); }
+  .bento-tx-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+  }
+  .bento-tx-item + .bento-tx-item { border-top: 1px solid var(--borda); }
+  .bento-tx-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .bento-tx-ico {
+    width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
+    background: var(--pill-wrap-bg); border: 1px solid var(--borda);
+    display: flex; align-items: center; justify-content: center; color: var(--texto2);
+  }
+  .bento-tx-title { font-size: 13px; font-weight: 600; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bento-tx-cat { font-size: 11px; color: var(--texto2); }
+  .bento-tx-val { font-family: "JetBrains Mono", monospace; font-size: 12.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* Cards, painéis e tabelas unificados ao tema Dark/Light */
+  .card, .painel, .inv-card, .inv-dist, .inv-patrimonio, .bkp-env-card, .modal, .auth-card, .onb-card {
+    background: var(--card) !important;
+    border: 1px solid var(--borda) !important;
+    border-top-color: var(--borda-top) !important;
+    color: var(--texto) !important;
+    box-shadow: var(--shadow-card) !important;
+  }
+  .card .value, .painel .value, .inv-valor, .inv-patrimonio .valor, h2, h3, .cat-nome { color: var(--texto); }
+  .card .value.positivo, .positivo { color: var(--verde) !important; }
+  .card .value.negativo, .negativo { color: var(--vermelho) !important; }
+  .desc, .sub, .label, .cat-sub, .rodape, .auth-sub, .onb-sub { color: var(--texto2) !important; }
+  .filtro-mes, .tx-busca, .tx-periodo, .tabs, .inv-toggle-xp {
+    background: var(--card) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto) !important;
+  }
+  select, input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="url"], input[type="search"], input[type="date"], textarea {
+    color: var(--texto) !important;
+  }
+  html[data-theme="light"] .modal input,
+  html[data-theme="light"] .modal select,
+  html[data-theme="light"] .auth-card input,
+  html[data-theme="light"] .onb-card input,
+  html[data-theme="light"] .conn-field input {
+    background: var(--input-bg) !important;
+    border-color: var(--borda) !important;
+    color: var(--texto) !important;
+  }
+  html[data-theme="light"] .conn-steps,
+  html[data-theme="light"] .onb-opt,
+  html[data-theme="light"] #cfgNoneMsg,
+  html[data-theme="light"] #admInvitesTable,
+  html[data-theme="light"] #admUsersTable {
+    background: var(--input-bg) !important;
+    border-color: var(--borda) !important;
+    color: var(--texto) !important;
+  }
+  html[data-theme="light"] .conn-steps summary { color: var(--texto) !important; }
+  html[data-theme="light"] .auth-overlay { background: rgba(247,247,245,0.92) !important; }
+  html[data-theme="light"] .modal-fundo { background: rgba(17,17,17,0.40) !important; }
+  html[data-theme="light"] .tab.ativo,
+  html[data-theme="light"] .cfg-tab.ativo { background: #111111 !important; color: #FFFFFF !important; border-color: #111111 !important; }
+  html[data-theme="light"] .cfg-tab { background: var(--pill-wrap-bg) !important; color: var(--texto2) !important; border-color: var(--borda) !important; }
+  html[data-theme="light"] .btn-mini { background: var(--pill-wrap-bg) !important; color: var(--texto) !important; border-color: var(--borda) !important; }
+  html[data-theme="light"] .icone-cat { background: var(--pill-wrap-bg) !important; color: var(--texto) !important; }
+  html[data-theme="light"] .rosca-center .total { color: var(--texto) !important; }
+  html[data-theme="light"] .tx-cat-btn { background: var(--pill-wrap-bg) !important; color: var(--texto2) !important; border-color: var(--borda) !important; }
+  h1, h2, h3, .painel h2, .painel-topo h2, .cat-nome, .legenda .l b,
+  .inv-titulo, .inv-dist h3, .dist-leg-nome, .inv-inst h3, .inv-inst-info .nome {
+    color: var(--texto) !important;
+  }
+  .legenda .l { color: var(--texto2) !important; }
+  .spark-box { position: relative; width: 100%; }
+  #bentoFluxoMes .spark-box { height: 52px; margin-top: 10px; padding-top: 0; }
+  tbody td { border-bottom: 1px solid var(--borda) !important; }
+  tbody tr:hover { background: var(--row-hover) !important; }
+  .filtro-mes select option, select option { background: var(--card); color: var(--texto); }
+  .link { color: var(--verde) !important; }
+
+  /* Esconde #cards clássico dentro da Visão Geral (substituído pelo Bento Grid) mantendo o DOM compatível */
+  #cards { display: none !important; }
+
+  /* Modo Privacidade atualizado para o Bento Hero */
+  body.modo-privado .bento-hero-val,
+  body.modo-privado .bento-mini-pill strong,
+  body.modo-privado .bento-fluxo-val,
+  body.modo-privado .bento-tx-val,
+  body.modo-privado .bento-priv-blur {
+    filter: blur(8px);
+    user-select: none;
+  }
+
+  /* Paleta de Comandos ⌘K */
+  .cmdk-overlay {
+    display: none; position: fixed; inset: 0; z-index: 980;
+    background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    padding: 12vh 16px 16px; align-items: flex-start; justify-content: center;
+  }
+  .cmdk-overlay.aberto { display: flex; }
+  .cmdk-card {
+    width: 100%; max-width: 560px; background: var(--card);
+    border: 1px solid var(--borda-forte); border-radius: 16px;
+    overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+  }
+  .cmdk-input-wrap {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 16px; border-bottom: 1px solid var(--borda);
+  }
+  .cmdk-input-wrap input {
+    flex: 1; background: transparent !important; border: 0 !important; outline: none;
+    font-size: 14.5px; color: var(--texto) !important; padding: 0 !important;
+  }
+  .cmdk-list { max-height: 360px; overflow-y: auto; padding: 8px; }
+  .cmdk-item {
+    width: 100%; text-align: left; justify-content: space-between;
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    color: var(--texto) !important; padding: 10px 12px !important; border-radius: 10px !important;
+    font-size: 13px !important; font-weight: 500 !important;
+  }
+  .cmdk-item:hover { background: var(--row-hover) !important; }
+  .cmdk-item .sub-lbl { font-size: 11.5px; color: var(--texto2); }
+
+  /* Responsividade & Mobile (5 itens espaçosos na barra inferior) */
+  @media (max-width: 1080px) {
+    .bento-top-grid { grid-template-columns: 1fr; }
+    .bento-bottom-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 900px) {
+    .sidebar {
+      padding: 10px 14px !important;
+      gap: 8px !important;
+    }
+    .sidebar nav { display: none !important; }
+    .btn-cmdk span, .btn-cmdk kbd { display: none !important; }
+    .btn-cmdk { width: 38px; height: 38px; padding: 0 !important; justify-content: center; border-radius: 10px !important; }
+    .conteudo { padding: 14px 14px calc(86px + env(safe-area-inset-bottom)) !important; }
+    .topo h1 { font-size: 22px !important; }
+    .bento-hero-val { font-size: 30px; }
+    .bento-hero-val .centavos { font-size: 19px; }
+    .acoes { width: 100%; flex-wrap: nowrap; }
+    #btnSync { flex: 1; height: 42px; justify-content: center; white-space: nowrap; font-size: 13px; padding: 0 12px; }
+    #btnPrivacidade, #btnBackupExport, #btnConfigMobile, #btnLogout, #btnTema {
+      width: 40px !important; height: 40px !important; min-width: 40px !important; padding: 0 !important;
+    }
+    .bottom-nav {
+      grid-template-columns: repeat(5, 1fr) !important;
+      background: var(--bg-topbar) !important;
+      border-top: 1px solid var(--borda) !important;
+      padding: 6px 8px calc(8px + env(safe-area-inset-bottom)) !important;
+    }
+    .bottom-nav .nav-item { color: var(--texto2) !important; }
+    .bottom-nav .nav-item.ativo {
+      background: var(--pill-wrap-bg) !important;
+      color: var(--texto) !important;
+    }
+    .bottom-nav .nav-item.ativo::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 26%;
+      right: 26%;
+      width: auto;
+      height: 2px;
+      transform: none;
+      border-radius: 999px;
+      box-shadow: none;
+      background: var(--verde) !important;
+    }
+  }
 </style>
 </head>
 <body class="auth-locked">
 <div class="auth-overlay" id="authOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitulo">
   <div class="auth-card">
     <div class="auth-topo">
-      <svg viewBox="0 0 64 64" width="38" height="38" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fini">
-        <defs>
-          <linearGradient id="finiAuthLogoGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#34d399"/>
-            <stop offset="1" stop-color="#22d3ee"/>
-          </linearGradient>
-        </defs>
-        <rect x="3" y="3" width="58" height="58" rx="20" fill="url(#finiAuthLogoGrad)"/>
-        <g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M 28,17 L 28,47"/>
-          <path d="M 19,22 L 45,22"/>
-          <path d="M 19,33 L 36,33"/>
-        </g>
+      <svg class="bento-logo-svg" viewBox="0 0 64 64" width="38" height="38" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fini">
+        <rect class="b-bg" x="1" y="1" width="62" height="62" rx="16"/>
+        <rect class="b-bar" x="17" y="15" width="30" height="10" rx="3"/>
+        <rect class="b-bar" x="17" y="28" width="21" height="10" rx="3"/>
+        <rect class="b-dot" x="17" y="41" width="10" height="10" rx="3"/>
       </svg>
       <div>
         <h2 id="authTitulo">Fini</h2>
@@ -1314,21 +1839,13 @@
 </div>
 <div class="layout">
   <aside class="sidebar">
-    <div class="logo">
-      <div class="logo-box" style="background:none;padding:0">
-        <svg viewBox="0 0 64 64" width="34" height="34" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fini">
-          <defs>
-            <linearGradient id="finiLogoGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#34d399"/>
-              <stop offset="1" stop-color="#22d3ee"/>
-            </linearGradient>
-          </defs>
-          <rect x="3" y="3" width="58" height="58" rx="20" fill="url(#finiLogoGrad)"/>
-          <g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M 28,17 L 28,47"/>
-            <path d="M 19,22 L 45,22"/>
-            <path d="M 19,33 L 36,33"/>
-          </g>
+    <div class="logo" id="logoHomeBtn" role="button" tabindex="0" title="Ir para Visão Geral">
+      <div class="logo-box" style="background:none;padding:0;display:flex">
+        <svg class="bento-logo-svg" viewBox="0 0 64 64" width="32" height="32" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fini">
+          <rect class="b-bg" x="1" y="1" width="62" height="62" rx="16"/>
+          <rect class="b-bar" x="17" y="15" width="30" height="10" rx="3"/>
+          <rect class="b-bar" x="17" y="28" width="21" height="10" rx="3"/>
+          <rect class="b-dot" x="17" y="41" width="10" height="10" rx="3"/>
         </svg>
       </div>
       <div class="nome">Fini</div>
@@ -1359,6 +1876,16 @@
         <span>Cobranças</span>
       </div>
     </nav>
+    <div class="topbar-right">
+      <button type="button" class="btn-cmdk" id="btnCmdK" title="Busca rápida e comandos (Ctrl+K / ⌘K)" aria-label="Buscar">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>Buscar</span>
+        <kbd>⌘K</kbd>
+      </button>
+      <button type="button" class="btn-sec btn-ico" id="btnTema" title="Alternar tema Escuro / Claro" aria-label="Alternar tema">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      </button>
+    </div>
     <div class="status-card oculto" id="statusCard">
       <div class="status-dot"></div>
       <div>
@@ -1407,17 +1934,60 @@
         </div>
       </div>
       <div class="cards" id="cards"></div>
-      <div class="grid2">
-        <div class="painel">
-          <div class="painel-topo"><h2>Fluxo Mensal</h2></div>
-          <div class="desc" id="descFluxo">Entradas versus Saídas do ano</div>
-          <canvas id="grafico" height="240"></canvas>
+      <div class="bento-top-grid">
+        <div class="bento-card" id="bentoHeroPatrimonio">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+            <div>
+              <div class="bento-label">Patrimônio Total</div>
+              <div class="bento-hero-val" id="bentoPatValor">—</div>
+              <div class="bento-hero-pills">
+                <button type="button" class="bento-mini-pill" onclick="navegarParaAba('transacoes')">Saldo <strong id="bentoSaldoVal">—</strong></button>
+                <button type="button" class="bento-mini-pill" onclick="navegarParaAba('investimentos')">Investimentos <strong id="bentoInvVal">—</strong></button>
+              </div>
+            </div>
+            <div class="bento-period-bar" id="bentoPeriodBar">
+              <button type="button" class="bento-period-btn" data-periodo="1m">1M</button>
+              <button type="button" class="bento-period-btn" data-periodo="3m">3M</button>
+              <button type="button" class="bento-period-btn" data-periodo="6m">6M</button>
+              <button type="button" class="bento-period-btn ativo" data-periodo="1a">1A</button>
+              <button type="button" class="bento-period-btn" data-periodo="tudo">Tudo</button>
+            </div>
+          </div>
+          <div class="bento-pat-canvas"><canvas id="graficoPatrimonioHome"></canvas></div>
         </div>
-        <div class="painel">
-          <div class="painel-topo"><h2>Onde seu dinheiro foi</h2></div>
+        <div class="bento-card">
+          <div class="painel-topo" style="margin-bottom:2px">
+            <h2 style="font-size:16px">Gastos do mês</h2>
+            <button type="button" class="link" onclick="navegarParaAba('categorias')">Categorias →</button>
+          </div>
           <div class="desc" id="descRosca">Despesas do mês por categoria</div>
           <div id="roscaArea"></div>
         </div>
+      </div>
+
+      <div class="bento-bottom-grid">
+        <div class="bento-card" id="bentoFluxoMes">
+          <div class="bento-label" style="margin-bottom:4px">Fluxo do Mês</div>
+          <div id="bentoFluxoBody"><div class="sub">Carregando…</div></div>
+          <div class="spark-box"><canvas id="sparkSaldo"></canvas></div>
+        </div>
+        <div class="bento-card" id="bentoCobFat">
+          <div class="bento-label" style="margin-bottom:8px">Cobranças &amp; Faturas</div>
+          <div id="bentoCobFatBody"><div class="sub">Carregando…</div></div>
+        </div>
+        <div class="bento-card" id="bentoRecentes">
+          <div class="painel-topo" style="margin-bottom:4px">
+            <span class="bento-label">Últimas Movimentações</span>
+            <button type="button" class="link" id="btnVerTodasBento">Ver todas →</button>
+          </div>
+          <div id="bentoRecentesBody"><div class="sub">Carregando…</div></div>
+        </div>
+      </div>
+
+      <div class="painel" style="margin-bottom:14px">
+        <div class="painel-topo"><h2>Fluxo Mensal</h2></div>
+        <div class="desc" id="descFluxo">Entradas versus Saídas do ano</div>
+        <canvas id="grafico" height="220"></canvas>
       </div>
       <div class="grid3" id="melhores"></div>
       <div class="painel">
@@ -1433,7 +2003,10 @@
     <!-- ===== TRANSAÇÕES ===== -->
     <section class="secao" id="transacoes">
       <div class="painel">
-        <div class="painel-topo"><h2>Todas as transações</h2></div>
+        <div class="painel-topo">
+          <h2>Todas as transações</h2>
+          <button type="button" class="link" onclick="navegarParaAba('categorias')">Categorias &amp; Orçamentos →</button>
+        </div>
         <div class="tx-toolbar">
           <div class="tx-busca">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1702,7 +2275,7 @@
   </main>
 </div>
 
-<!-- Barra de navegação inferior (mobile) -->
+<!-- Barra de navegação inferior (mobile — 5 itens espaçosos) -->
 <nav class="bottom-nav">
   <div class="nav-item ativo" data-alvo="visao">
     <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
@@ -1712,23 +2285,31 @@
     <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span>
     <span>Movimentos</span>
   </div>
-  <div class="nav-item" data-alvo="faturas">
-    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span>
-    <span>Faturas</span>
-  </div>
   <div class="nav-item" data-alvo="investimentos">
     <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
     <span>Investir</span>
-  </div>
-  <div class="nav-item" data-alvo="categorias">
-    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
-    <span>Categorias</span>
   </div>
   <div class="nav-item" data-alvo="cobrancas">
     <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg></span>
     <span>Cobranças</span>
   </div>
+  <div class="nav-item" data-alvo="faturas">
+    <span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg></span>
+    <span>Faturas</span>
+  </div>
 </nav>
+
+<!-- Paleta de Comandos / Busca Rápida (⌘K / Ctrl+K) -->
+<div class="cmdk-overlay" id="cmdkOverlay" role="dialog" aria-modal="true" aria-label="Busca rápida">
+  <div class="cmdk-card">
+    <div class="cmdk-input-wrap">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--texto2)"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" id="cmdkInput" placeholder="Buscar aba, ação ou transação…" autocomplete="off">
+      <kbd style="font-family:'JetBrains Mono',monospace;font-size:10.5px;padding:2px 6px;border-radius:6px;background:var(--pill-wrap-bg);border:1px solid var(--borda);color:var(--texto2)">ESC</kbd>
+    </div>
+    <div class="cmdk-list" id="cmdkList"></div>
+  </div>
+</div>
 
 <!-- Modal de orçamento -->
 <div class="modal-fundo" id="modalOrcamento">
@@ -2442,22 +3023,26 @@ function renderFluxo() {
   const mediaGastos = fluxo.reduce((s, m) => s + (m.gastos || 0), 0) / fluxo.length;
 
   if (graficoFluxo) graficoFluxo.destroy();
+  const _isLightFluxo = document.documentElement.getAttribute("data-theme") === "light";
+  const _tickFluxo = _isLightFluxo ? "#4B5563" : "#8a8fb5";
+  const _legFluxo = _isLightFluxo ? "#1F2937" : "#b8bce0";
+  const _gridFluxo = _isLightFluxo ? "rgba(17,17,17,.08)" : "rgba(255,255,255,.06)";
   graficoFluxo = new Chart(ctxG, {
     type: "line",
     data: {
       labels: fluxo.map(m => mesCurto(m.mes)),
       datasets: [
-        { label: "Entradas", data: fluxo.map(m => m.ganhos), borderColor: "#34d399", backgroundColor: g1, fill: true, tension: .35, pointRadius: fluxo.map(m => m.mes === mesSelecionado ? 4 : 0), pointBackgroundColor: "#34d399", pointHoverRadius: 5, borderWidth: 2 },
-        { label: "Saídas", data: fluxo.map(m => m.gastos), borderColor: "#fb7185", backgroundColor: g2, fill: true, tension: .35, pointRadius: fluxo.map(m => m.mes === mesSelecionado ? 4 : 0), pointBackgroundColor: "#fb7185", pointHoverRadius: 5, borderWidth: 2 },
-        { label: "Média entradas", data: fluxo.map(() => mediaGanhos), borderColor: "rgba(52,211,153,.45)", borderDash: [6, 6], pointRadius: 0, borderWidth: 1.5, fill: false },
-        { label: "Média saídas", data: fluxo.map(() => mediaGastos), borderColor: "rgba(251,113,133,.45)", borderDash: [6, 6], pointRadius: 0, borderWidth: 1.5, fill: false },
+        { label: "Entradas", data: fluxo.map(m => m.ganhos), borderColor: _isLightFluxo ? "#059669" : "#34d399", backgroundColor: g1, fill: true, tension: .35, pointRadius: fluxo.map(m => m.mes === mesSelecionado ? 4 : 0), pointBackgroundColor: _isLightFluxo ? "#059669" : "#34d399", pointHoverRadius: 5, borderWidth: 2 },
+        { label: "Saídas", data: fluxo.map(m => m.gastos), borderColor: _isLightFluxo ? "#E11D48" : "#fb7185", backgroundColor: g2, fill: true, tension: .35, pointRadius: fluxo.map(m => m.mes === mesSelecionado ? 4 : 0), pointBackgroundColor: _isLightFluxo ? "#E11D48" : "#fb7185", pointHoverRadius: 5, borderWidth: 2 },
+        { label: "Média entradas", data: fluxo.map(() => mediaGanhos), borderColor: _isLightFluxo ? "rgba(5,150,105,.5)" : "rgba(52,211,153,.45)", borderDash: [6, 6], pointRadius: 0, borderWidth: 1.5, fill: false },
+        { label: "Média saídas", data: fluxo.map(() => mediaGastos), borderColor: _isLightFluxo ? "rgba(225,29,72,.45)" : "rgba(251,113,133,.45)", borderDash: [6, 6], pointRadius: 0, borderWidth: 1.5, fill: false },
       ],
     },
     options: {
       responsive: true,
       interaction: { mode: "index", intersect: false },
       plugins: {
-        legend: { labels: { color: "#b8bce0", usePointStyle: true, pointStyle: "circle", padding: 16 } },
+        legend: { labels: { color: _legFluxo, usePointStyle: true, pointStyle: "circle", padding: 16 } },
         tooltip: {
           padding: 12, backgroundColor: "rgba(14,14,16,.96)", titleColor: "#FFFFFF",
           bodyColor: "#cbd5e1", borderColor: "rgba(255,255,255,.14)", borderWidth: 1,
@@ -2477,8 +3062,8 @@ function renderFluxo() {
         },
       },
       scales: {
-        x: { ticks: { color: "#8a8fb5" }, grid: { color: "rgba(255,255,255,.06)" } },
-        y: { ticks: { color: "#8a8fb5", callback: (v) => "R$ " + v }, grid: { color: "rgba(255,255,255,.06)" } },
+        x: { ticks: { color: _tickFluxo }, grid: { color: _gridFluxo } },
+        y: { ticks: { color: _tickFluxo, callback: (v) => "R$ " + v }, grid: { color: _gridFluxo } },
       },
     },
   });
@@ -2640,7 +3225,7 @@ async function carregarCardsMes(saldoCache = null, invCache = null) {
         <div class="label">Saldo Total</div>
         <div class="value ${saldoRes.total >= 0 ? "positivo" : "negativo"}" data-valor="${saldoRes.total}" data-formato="inteiro-centavos">${fmtComCentavos(saldoRes.total)}</div>
         <div class="sub">Disponível em contas correntes</div>
-        <div class="spark-box"><canvas id="sparkSaldo"></canvas></div>
+        <div class="spark-box"><canvas id="sparkSaldoLegacy"></canvas></div>
         <div class="spark-leg">Poupança mensal (entradas − saídas)</div>
       </div>
       <div class="card">
@@ -2705,11 +3290,12 @@ async function carregarCardsMes(saldoCache = null, invCache = null) {
         </div>
       </div>`;
     if (graficoRosca) graficoRosca.destroy();
+    const _roscaBorder = document.documentElement.getAttribute("data-theme") === "light" ? "#FFFFFF" : "#12151C";
     graficoRosca = new Chart(document.getElementById("rosca"), {
       type: "doughnut",
       data: {
         labels: rank.map(r => r.category),
-        datasets: [{ data: rank.map(r => r.total), backgroundColor: rank.map((_, i) => PALETA_CAT[i % PALETA_CAT.length]), borderColor: "rgba(12,14,32,.85)", borderWidth: 2, hoverOffset: 6 }],
+        datasets: [{ data: rank.map(r => r.total), backgroundColor: rank.map((_, i) => PALETA_CAT[i % PALETA_CAT.length]), borderColor: _roscaBorder, borderWidth: 2, hoverOffset: 6 }],
       },
       options: {
         responsive: true, cutout: "72%",
@@ -3068,7 +3654,7 @@ function renderGraficoDist() {
       datasets: [{
         data: distCache.map(c => c.total),
         backgroundColor: distCache.map(c => c.cor),
-        borderColor: "rgba(12,14,32,.85)",
+        borderColor: document.documentElement.getAttribute("data-theme") === "light" ? "#FFFFFF" : "#12151C",
         borderWidth: 2,
         hoverOffset: 8,
       }],
@@ -3120,7 +3706,7 @@ function renderGraficoPatrimonio() {
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
       plugins: {
-        legend: { labels: { color: "#b8bce0", usePointStyle: true, pointStyle: "circle", padding: 12, boxWidth: 8, font: { size: 11 } } },
+        legend: { labels: { color: document.documentElement.getAttribute("data-theme") === "light" ? "#1F2937" : "#b8bce0", usePointStyle: true, pointStyle: "circle", padding: 12, boxWidth: 8, font: { size: 11 } } },
         tooltip: {
           padding: 10, backgroundColor: "rgba(14,14,16,.96)", titleColor: "#FFFFFF",
           bodyColor: "#cbd5e1", borderColor: "rgba(255,255,255,.14)", borderWidth: 1,
@@ -3131,11 +3717,11 @@ function renderGraficoPatrimonio() {
         },
       },
       scales: {
-        x: { ticks: { color: "#8a8fb5", maxTicksLimit: 12, font: { size: 11 } }, grid: { display: false } },
+        x: { ticks: { color: document.documentElement.getAttribute("data-theme") === "light" ? "#4B5563" : "#8a8fb5", maxTicksLimit: 12, font: { size: 11 } }, grid: { display: false } },
         y: {
           grace: "8%",
-          ticks: { color: "#8a8fb5", maxTicksLimit: 5, font: { size: 11 }, callback: fmtEixo },
-          grid: { color: "rgba(255,255,255,.06)" },
+          ticks: { color: document.documentElement.getAttribute("data-theme") === "light" ? "#4B5563" : "#8a8fb5", maxTicksLimit: 5, font: { size: 11 }, callback: fmtEixo },
+          grid: { color: document.documentElement.getAttribute("data-theme") === "light" ? "rgba(17,17,17,.08)" : "rgba(255,255,255,.06)" },
           border: { display: false },
         },
       },
@@ -3993,7 +4579,7 @@ function renderGraficoCob(resumo) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { labels: { color: "#b8bce0", usePointStyle: true, pointStyle: "circle", padding: 14 } },
+        legend: { labels: { color: document.documentElement.getAttribute("data-theme") === "light" ? "#1F2937" : "#b8bce0", usePointStyle: true, pointStyle: "circle", padding: 14 } },
         tooltip: {
           padding: 12, backgroundColor: "rgba(14,14,16,.96)", titleColor: "#FFFFFF",
           bodyColor: "#cbd5e1", borderColor: "rgba(255,255,255,.14)", borderWidth: 1,
@@ -4001,10 +4587,10 @@ function renderGraficoCob(resumo) {
         },
       },
       scales: {
-        x: { ticks: { color: "#8a8fb5", font: { size: 11 } }, grid: { display: false } },
+        x: { ticks: { color: document.documentElement.getAttribute("data-theme") === "light" ? "#4B5563" : "#8a8fb5", font: { size: 11 } }, grid: { display: false } },
         y: {
-          ticks: { color: "#8a8fb5", maxTicksLimit: 5, font: { size: 11 }, callback: fmtEixo },
-          grid: { color: "rgba(255,255,255,.06)" },
+          ticks: { color: document.documentElement.getAttribute("data-theme") === "light" ? "#4B5563" : "#8a8fb5", maxTicksLimit: 5, font: { size: 11 }, callback: fmtEixo },
+          grid: { color: document.documentElement.getAttribute("data-theme") === "light" ? "rgba(17,17,17,.08)" : "rgba(255,255,255,.06)" },
           border: { display: false },
         },
       },
@@ -5744,6 +6330,321 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   });
 }
+
+// ===== Fini Bento Pro: Navegação Helper, Tema Dark/Light, Gráfico Patrimônio & ⌘K =====
+let bentoPeriodoPat = "1a";
+let graficoPatHome = null;
+
+function navegarParaAba(alvo) {
+  const el = document.querySelector(`.nav-item[data-alvo="${alvo}"]`);
+  if (el) { el.click(); return; }
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.toggle("ativo", n.dataset.alvo === alvo));
+  document.querySelectorAll(".secao").forEach(s => s.classList.remove("ativa"));
+  const sec = document.getElementById(alvo);
+  if (sec) sec.classList.add("ativa");
+  if (typeof TITULOS !== "undefined") document.getElementById("tituloPagina").textContent = TITULOS[alvo] || alvo;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+document.getElementById("logoHomeBtn")?.addEventListener("click", () => navegarParaAba("visao"));
+document.getElementById("btnVerTodasBento")?.addEventListener("click", () => navegarParaAba("transacoes"));
+
+// Tema Dark / Light (salvo em localStorage)
+const ICO_SUN = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+const ICO_MOON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+
+function aplicarTemaUI(tema) {
+  const t = tema === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  try { localStorage.setItem("fini_theme", t); } catch {}
+  const btn = document.getElementById("btnTema");
+  if (btn) btn.innerHTML = t === "light" ? ICO_MOON : ICO_SUN;
+  const meta = document.getElementById("metaThemeColor");
+  if (meta) meta.setAttribute("content", t === "light" ? "#F7F7F5" : "#0A0C10");
+  if (window.Chart) {
+    Chart.defaults.color = t === "light" ? "#4B5563" : "#949FB1";
+  }
+  const _sliceBorder = t === "light" ? "#FFFFFF" : "#12151C";
+  try {
+    if (graficoRosca?.data?.datasets?.[0]) {
+      graficoRosca.data.datasets[0].borderColor = _sliceBorder;
+      graficoRosca.update("none");
+    }
+  } catch {}
+  try {
+    if (graficoDist?.data?.datasets?.[0]) {
+      graficoDist.data.datasets[0].borderColor = _sliceBorder;
+      graficoDist.update("none");
+    }
+  } catch {}
+  try { renderGraficoPatrimonioHome(); } catch {}
+  try { if (typeof renderFluxo === "function" && dadosMensais.length) renderFluxo(); } catch {}
+  try { if (typeof renderGraficoPatrimonio === "function" && wealthCache.length >= 2) renderGraficoPatrimonio(); } catch {}
+}
+document.getElementById("btnTema")?.addEventListener("click", () => {
+  const atual = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  aplicarTemaUI(atual === "light" ? "dark" : "light");
+});
+aplicarTemaUI(document.documentElement.getAttribute("data-theme") || "dark");
+
+// Gráfico de Patrimônio Total no Hero Bento (com seletor 1M | 3M | 6M | 1A | Tudo)
+function renderGraficoPatrimonioHome() {
+  const canvas = document.getElementById("graficoPatrimonioHome");
+  if (!canvas || !window.Chart) return;
+  let serie = [];
+  if (Array.isArray(wealthCache) && wealthCache.length >= 2) {
+    serie = wealthCache.map((w) => ({ label: (w.date || "").slice(0, 7), v: Number(w.patrimonio || 0) }));
+  } else if (Array.isArray(dadosMensais) && dadosMensais.length) {
+    const ord = [...dadosMensais].sort((a, b) => a.mes.localeCompare(b.mes));
+    let acc = 0;
+    serie = ord.map((m) => { acc += (m.ganhos || 0) - (m.gastos || 0); return { label: m.mes, v: acc }; });
+  }
+  if (!serie.length) return;
+
+  const limitMap = { "1m": 2, "3m": 3, "6m": 6, "1a": 12, "tudo": 9999 };
+  const n = limitMap[bentoPeriodoPat] || 12;
+  const sliced = serie.length > n ? serie.slice(serie.length - n) : serie;
+
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const corLinha = isLight ? "#059669" : "#10B981";
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 0, 160);
+  grad.addColorStop(0, isLight ? "rgba(5,150,105,.18)" : "rgba(16,185,129,.22)");
+  grad.addColorStop(1, "rgba(16,185,129,0)");
+
+  if (graficoPatHome) graficoPatHome.destroy();
+  graficoPatHome = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: sliced.map(p => p.label.length === 7 ? mesCurto(p.label) : p.label),
+      datasets: [{
+        data: sliced.map(p => p.v),
+        borderColor: corLinha,
+        backgroundColor: grad,
+        fill: true,
+        tension: 0.38,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        borderWidth: 2,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: isLight ? "#111111" : "#161B22",
+          titleColor: "#FFFFFF",
+          bodyColor: "#E5E7EB",
+          callbacks: { label: (c) => " " + fmt(c.parsed.y) },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 11 } } },
+        y: { display: false },
+      },
+    },
+  });
+}
+
+document.querySelectorAll("#bentoPeriodBar .bento-period-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    bentoPeriodoPat = b.dataset.periodo;
+    document.querySelectorAll("#bentoPeriodBar .bento-period-btn").forEach(x => x.classList.toggle("ativo", x === b));
+    renderGraficoPatrimonioHome();
+  });
+});
+
+// Preenche o Bento Grid sempre que carregarCardsMes rodar
+const _origCarregarCardsMes = carregarCardsMes;
+carregarCardsMes = async function (saldoCache = null, invCache = null) {
+  await _origCarregarCardsMes(saldoCache, invCache);
+  try {
+    const [insights, saldoRes, invRes, fats, cobResumo] = await Promise.all([
+      fetch(`/api/insights?mes=${mesSelecionado}`).then(r => r.json()).catch(() => null),
+      saldoCache ? Promise.resolve(saldoCache) : fetch("/api/saldo").then(r => r.json()).catch(() => ({ total: 0 })),
+      invCache ? Promise.resolve(invCache) : fetch("/api/investimentos").then(r => r.json()).catch(() => []),
+      fetch("/api/faturas").then(r => r.json()).catch(() => []),
+      fetch(`/api/cobrancas/resumo?ano=${(mesSelecionado || new Date().toISOString().slice(0, 7)).slice(0, 4)}&mes=${mesSelecionado || ""}`).then(r => r.json()).catch(() => null),
+    ]);
+
+    const saldoVal = Number(saldoRes?.total || 0);
+    const invVal = Array.isArray(invRes) ? invRes.reduce((s, x) => s + (x.balance || 0), 0) : 0;
+    const patTotal = saldoVal + invVal;
+
+    const patEl = document.getElementById("bentoPatValor");
+    if (patEl) patEl.innerHTML = fmtComCentavos(patTotal);
+    const sEl = document.getElementById("bentoSaldoVal");
+    if (sEl) sEl.textContent = fmt(saldoVal);
+    const iEl = document.getElementById("bentoInvVal");
+    if (iEl) iEl.textContent = fmtCompact(invVal);
+
+    // Fluxo do mês
+    const flEl = document.getElementById("bentoFluxoBody");
+    if (flEl && insights && !Array.isArray(insights)) {
+      const comp = insights.ganhos > 0 ? Math.round((insights.gastos / insights.ganhos) * 100) : 0;
+      flEl.innerHTML = `
+        <div class="bento-fluxo-row">
+          <div>
+            <div class="sub">Entradas · ${mesCurto(insights.mes)}</div>
+            <div class="bento-fluxo-val positivo">+${fmtCompact(insights.ganhos || 0)}</div>
+          </div>
+        </div>
+        <div class="bento-fluxo-row">
+          <div>
+            <div class="sub">Saídas · ${comp}% da receita</div>
+            <div class="bento-fluxo-val negativo">−${fmtCompact(insights.gastos || 0)}</div>
+          </div>
+        </div>`;
+    }
+
+    // Cobranças & Faturas
+    const cfEl = document.getElementById("bentoCobFatBody");
+    if (cfEl) {
+      const mesEsp = Number(cobResumo?.mesRefEsperado ?? cobResumo?.esperadoMes ?? 0);
+      const mesRec = Number(cobResumo?.mesRefRecebido ?? cobResumo?.recebidoMes ?? 0);
+      const cobPct = mesEsp > 0 ? Math.min(100, Math.round((mesRec / mesEsp) * 100)) : 0;
+      const falta = Math.max(0, mesEsp - mesRec);
+      const cobHtml = mesEsp > 0
+        ? `<div class="bento-clickable" onclick="navegarParaAba('cobrancas')">
+             <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600">
+               <span>Cobranças · ${cobPct}% recebido</span>
+               <span class="bento-priv-blur" style="color:var(--texto2);font-weight:500">${fmt(mesRec)}</span>
+             </div>
+             <div class="bento-prog-track"><div class="bento-prog-fill" style="width:${cobPct}%"></div></div>
+             <div class="sub bento-priv-blur">${falta > 0 ? "Faltam " + fmt(falta) : "100% quitado no mês"}</div>
+           </div>`
+        : `<div class="bento-clickable" onclick="navegarParaAba('cobrancas')"><div class="sub">Sem cobranças neste mês · clique para gerenciar</div></div>`;
+
+      const fatArr = Array.isArray(fats) ? fats : [];
+      const fatTot = fatArr.reduce((s, f) => s + (f.total_amount || 0), 0);
+      const proxVenc = fatArr[0]?.due_date ? "Vence " + fmtData(fatArr[0].due_date) : "Nenhuma fatura aberta";
+      const fatHtml = `
+        <div class="bento-clickable" onclick="navegarParaAba('faturas')" style="margin-top:10px;padding-top:12px;border-top:1px solid var(--borda)">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span style="font-size:12.5px;color:var(--texto2)">Fatura aberta</span>
+            <strong class="bento-priv-blur" style="font-family:'JetBrains Mono',monospace;font-size:14.5px">${fatTot ? fmt(fatTot) : "R$ 0,00"}</strong>
+          </div>
+          <div class="sub" style="margin-top:2px">${proxVenc}</div>
+        </div>`;
+      cfEl.innerHTML = cobHtml + fatHtml;
+    }
+
+    // Últimas movimentações no card Bento
+    const recEl = document.getElementById("bentoRecentesBody");
+    if (recEl && Array.isArray(todasTransacoes)) {
+      recEl.innerHTML = todasTransacoes.slice(0, 4).map(t => {
+        const pos = (t.amount || 0) >= 0;
+        return `<div class="bento-tx-item">
+          <div class="bento-tx-left">
+            <span class="bento-tx-ico">${iconeCat(t.category)}</span>
+            <div style="min-width:0">
+              <div class="bento-tx-title">${escHtml(t.merchant || t.description || "Transação")}</div>
+              <div class="bento-tx-cat">${escHtml(t.category || "Outros")} · ${fmtData(t.date)}</div>
+            </div>
+          </div>
+          <div class="bento-tx-val ${pos ? "positivo" : "negativo"}">${pos ? "+" : ""}${fmt(t.amount || 0)}</div>
+        </div>`;
+      }).join("") || `<div class="sub">Sem movimentações ainda.</div>`;
+    }
+
+    renderGraficoPatrimonioHome();
+  } catch {}
+};
+
+// Re-renderiza últimas movimentações e gráfico de patrimônio ao final de carregarVisao
+const _origCarregarVisao = carregarVisao;
+carregarVisao = async function () {
+  await _origCarregarVisao();
+  try {
+    const recEl = document.getElementById("bentoRecentesBody");
+    if (recEl && Array.isArray(todasTransacoes)) {
+      recEl.innerHTML = todasTransacoes.slice(0, 4).map(t => {
+        const pos = (t.amount || 0) >= 0;
+        return `<div class="bento-tx-item">
+          <div class="bento-tx-left">
+            <span class="bento-tx-ico">${iconeCat(t.category)}</span>
+            <div style="min-width:0">
+              <div class="bento-tx-title">${escHtml(t.merchant || t.description || "Transação")}</div>
+              <div class="bento-tx-cat">${escHtml(t.category || "Outros")} · ${fmtData(t.date)}</div>
+            </div>
+          </div>
+          <div class="bento-tx-val ${pos ? "positivo" : "negativo"}">${pos ? "+" : ""}${fmt(t.amount || 0)}</div>
+        </div>`;
+      }).join("") || `<div class="sub">Sem movimentações ainda.</div>`;
+    }
+    renderGraficoPatrimonioHome();
+  } catch {}
+};
+
+// ===== Paleta de Comandos ⌘K =====
+const cmdkOverlay = document.getElementById("cmdkOverlay");
+const cmdkInput = document.getElementById("cmdkInput");
+const cmdkList = document.getElementById("cmdkList");
+
+const CMDK_BASE = [
+  { label: "Ir para Visão Geral", sub: "Dashboard Bento", run: () => navegarParaAba("visao") },
+  { label: "Ir para Transações", sub: "Extrato e busca", run: () => navegarParaAba("transacoes") },
+  { label: "Ir para Investimentos", sub: "Carteira, preço médio e proventos", run: () => navegarParaAba("investimentos") },
+  { label: "Ir para Cobranças", sub: "Clientes e ajustes ±", run: () => navegarParaAba("cobrancas") },
+  { label: "Ir para Faturas", sub: "Cartões de crédito", run: () => navegarParaAba("faturas") },
+  { label: "Ir para Categorias & Orçamentos", sub: "Limites e regras", run: () => navegarParaAba("categorias") },
+  { label: "Alternar tema Escuro / Claro", sub: "Preferência visual", run: () => document.getElementById("btnTema")?.click() },
+  { label: "Ativar/desativar modo privacidade", sub: "Ocultar valores", run: () => document.getElementById("btnPrivacidade")?.click() },
+  { label: "Abrir Configurações", sub: "Conexão Pluggy, perfil e convites", run: () => abrirModalConfig("conexao") },
+  { label: "Abrir Backup & Exportação", sub: "CSV e cópia .db", run: () => document.getElementById("btnBackupExport")?.click() },
+  { label: "Sincronizar contas agora", sub: "Atualizar via Pluggy", run: () => document.getElementById("btnSync")?.click() },
+];
+
+function renderCmdk(q = "") {
+  const termo = String(q || "").trim().toLowerCase();
+  const baseMatches = CMDK_BASE.filter(it => !termo || it.label.toLowerCase().includes(termo) || it.sub.toLowerCase().includes(termo));
+  const txMatches = termo.length >= 2 && Array.isArray(todasTransacoes)
+    ? todasTransacoes.filter(t => ((t.merchant || "") + " " + (t.description || "") + " " + (t.category || "")).toLowerCase().includes(termo)).slice(0, 6)
+    : [];
+
+  cmdkList.innerHTML = "";
+  baseMatches.forEach(it => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "cmdk-item";
+    b.innerHTML = `<span>${escHtml(it.label)}</span><span class="sub-lbl">${escHtml(it.sub)}</span>`;
+    b.addEventListener("click", () => { fecharCmdk(); it.run(); });
+    cmdkList.appendChild(b);
+  });
+  txMatches.forEach(t => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "cmdk-item";
+    b.innerHTML = `<span>${escHtml(t.merchant || t.description || "Transação")}</span><span class="sub-lbl">${fmt(t.amount || 0)} · ${fmtData(t.date)}</span>`;
+    b.addEventListener("click", () => { fecharCmdk(); navegarParaAba("transacoes"); });
+    cmdkList.appendChild(b);
+  });
+  if (!cmdkList.children.length) {
+    cmdkList.innerHTML = `<div style="padding:18px;text-align:center;color:var(--texto2);font-size:13px">Nenhum resultado encontrado.</div>`;
+  }
+}
+
+function abrirCmdk() {
+  cmdkOverlay.classList.add("aberto");
+  cmdkInput.value = "";
+  renderCmdk("");
+  setTimeout(() => cmdkInput.focus(), 40);
+}
+function fecharCmdk() { cmdkOverlay.classList.remove("aberto"); }
+
+document.getElementById("btnCmdK")?.addEventListener("click", abrirCmdk);
+cmdkInput?.addEventListener("input", (e) => renderCmdk(e.target.value));
+cmdkOverlay?.addEventListener("click", (e) => { if (e.target === cmdkOverlay) fecharCmdk(); });
+window.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    if (cmdkOverlay.classList.contains("aberto")) fecharCmdk();
+    else abrirCmdk();
+  } else if (e.key === "Escape" && cmdkOverlay.classList.contains("aberto")) {
+    fecharCmdk();
+  }
+});
 
 bootApp();
 </script>

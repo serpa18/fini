@@ -1,6 +1,6 @@
 // Service Worker do Fini — PWA seguro
 // Cacheia apenas assets públicos estáticos; NUNCA cacheia /api/*
-const CACHE_NAME = "fini-static-v1";
+const CACHE_NAME = "fini-static-v2";
 const STATIC_ASSETS = [
   "/manifest.json",
   "/favicon.svg",
