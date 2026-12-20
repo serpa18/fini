@@ -9,9 +9,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fini">
 <title>Fini</title>
-<link rel="manifest" href="/manifest.json">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json?v=3">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
+<link rel="apple-touch-icon" href="/apple-touch-icon-bento.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-bento.png">
 <meta name="theme-color" content="#0A0C10" id="metaThemeColor">
 <script>
 (function(){
@@ -1264,7 +1265,7 @@
     align-items: center !important;
     justify-content: space-between !important;
     gap: 14px !important;
-    padding: 12px 24px !important;
+    padding: calc(12px + env(safe-area-inset-top)) 24px 12px 24px !important;
     background: var(--bg-topbar) !important;
     backdrop-filter: blur(16px) !important;
     -webkit-backdrop-filter: blur(16px) !important;
@@ -1630,7 +1631,7 @@
   .cmdk-overlay {
     display: none; position: fixed; inset: 0; z-index: 980;
     background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    padding: 12vh 16px 16px; align-items: flex-start; justify-content: center;
+    padding: calc(12vh + env(safe-area-inset-top)) 16px 16px; align-items: flex-start; justify-content: center;
   }
   .cmdk-overlay.aberto { display: flex; }
   .cmdk-card {
@@ -1663,7 +1664,7 @@
   }
   @media (max-width: 900px) {
     .sidebar {
-      padding: 10px 14px !important;
+      padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)) !important;
       gap: 8px !important;
     }
     .sidebar nav { display: none !important; }
@@ -6392,12 +6393,28 @@ function renderGraficoPatrimonioHome() {
   const canvas = document.getElementById("graficoPatrimonioHome");
   if (!canvas || !window.Chart) return;
   let serie = [];
-  if (Array.isArray(wealthCache) && wealthCache.length >= 2) {
-    serie = wealthCache.map((w) => ({ label: (w.date || "").slice(0, 7), v: Number(w.patrimonio || 0) }));
+  if (Array.isArray(wealthMensal) && wealthMensal.length >= 2) {
+    serie = wealthMensal.map((w) => ({ label: mesCurto(w.mes), v: Number(w.patrimonio || 0) }));
+  } else if (Array.isArray(wealthCache) && wealthCache.length >= 2) {
+    const porDia = {};
+    for (const w of wealthCache) {
+      const dia = (w.date || "").slice(0, 10);
+      if (!dia) continue;
+      porDia[dia] = w;
+    }
+    const dias = Object.keys(porDia).sort();
+    if (dias.length >= 2) {
+      serie = dias.map((d) => ({ label: fmtData(d).slice(0, 5), v: Number(porDia[d].patrimonio || 0) }));
+    } else {
+      serie = wealthCache.map((w) => ({
+        label: (w.date || "").slice(11, 16) || fmtData((w.date || "").slice(0, 10)).slice(0, 5),
+        v: Number(w.patrimonio || 0),
+      }));
+    }
   } else if (Array.isArray(dadosMensais) && dadosMensais.length) {
     const ord = [...dadosMensais].sort((a, b) => a.mes.localeCompare(b.mes));
     let acc = 0;
-    serie = ord.map((m) => { acc += (m.ganhos || 0) - (m.gastos || 0); return { label: m.mes, v: acc }; });
+    serie = ord.map((m) => { acc += (m.ganhos || 0) - (m.gastos || 0); return { label: mesCurto(m.mes), v: acc }; });
   }
   if (!serie.length) return;
 
@@ -6416,7 +6433,7 @@ function renderGraficoPatrimonioHome() {
   graficoPatHome = new Chart(ctx, {
     type: "line",
     data: {
-      labels: sliced.map(p => p.label.length === 7 ? mesCurto(p.label) : p.label),
+      labels: sliced.map(p => p.label),
       datasets: [{
         data: sliced.map(p => p.v),
         borderColor: corLinha,

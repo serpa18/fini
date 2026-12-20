@@ -1,10 +1,11 @@
 // Service Worker do Fini — PWA seguro
 // Cacheia apenas assets públicos estáticos; NUNCA cacheia /api/*
-const CACHE_NAME = "fini-static-v2";
+const CACHE_NAME = "fini-static-v3";
 const STATIC_ASSETS = [
   "/manifest.json",
   "/favicon.svg",
   "/apple-touch-icon.png",
+  "/apple-touch-icon-bento.png",
   "/icon-192.png",
   "/icon-512.png",
 ];
@@ -41,19 +42,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Ícones / manifest: cache-first com atualização em background
+  // Ícones / manifest: network-first para evitar cache obsoleto no iOS/PWA
   if (STATIC_ASSETS.includes(url.pathname)) {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const net = fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        }).catch(() => cached);
-        return cached || net;
-      })
+      fetch(req).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => caches.match(req))
     );
   }
 });
