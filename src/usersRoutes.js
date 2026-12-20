@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const { hashPassword } = require("./masterDb");
 const { verifyPassword } = require("./auth");
 const { testPluggyConnection, normalizePluggyItems } = require("./pluggy");
+const { testBinanceConnection, testMercadoBitcoinConnection } = require("./cryptoExchanges");
 
 function requireAdmin(req, reply) {
   if (!req.user || req.user.role !== "admin") {
@@ -24,6 +25,7 @@ module.exports = function registerUsersRoutes(app, masterStore, userDbManager, {
     const user = masterStore.findUserById(req.user.id);
     const prov = masterStore.getUserProviderConfig(user) || {};
     const bkp = masterStore.getUserBackupConfig(user) || {};
+    const cryptoCfg = masterStore.getUserCryptoConfig(user) || {};
     const items = normalizePluggyItems(prov);
 
     return {
@@ -37,6 +39,18 @@ module.exports = function registerUsersRoutes(app, masterStore, userDbManager, {
       backup: {
         webhookUrl: bkp.webhookUrl || "",
         hasWebhookToken: Boolean(bkp.webhookToken),
+      },
+      crypto: {
+        binance: {
+          enabled: Boolean(cryptoCfg.binance?.apiKey && cryptoCfg.binance?.apiSecret),
+          apiKey: cryptoCfg.binance?.apiKey || "",
+          hasApiSecret: Boolean(cryptoCfg.binance?.apiSecret),
+        },
+        mercadoBitcoin: {
+          enabled: Boolean(cryptoCfg.mercadoBitcoin?.apiKey && cryptoCfg.mercadoBitcoin?.apiSecret),
+          apiKey: cryptoCfg.mercadoBitcoin?.apiKey || "",
+          hasApiSecret: Boolean(cryptoCfg.mercadoBitcoin?.apiSecret),
+        },
       },
     };
   });
@@ -136,6 +150,101 @@ module.exports = function registerUsersRoutes(app, masterStore, userDbManager, {
       synced,
       syncError,
       user: masterStore.sanitizeUser(updated),
+    };
+  });
+
+  // ===== Cripto (Binance & Mercado Bitcoin — API somente leitura) =====
+  app.post("/api/me/crypto/test", async (req, reply) => {
+    const body = req.body || {};
+    const exchange = String(body.exchange || "").trim();
+    if (exchange !== "binance" && exchange !== "mercadoBitcoin") {
+      return reply.code(400).send({ ok: false, error: "Corretora inválida. Use 'binance' ou 'mercadoBitcoin'." });
+    }
+    const user = masterStore.findUserById(req.user.id);
+    const saved = masterStore.getUserCryptoConfig(user) || {};
+    const savedEx = saved[exchange] || {};
+
+    const apiKey = String(body.apiKey ?? savedEx.apiKey ?? "").trim();
+    const incomingSecret = String(body.apiSecret ?? "").trim();
+    const sameKey = apiKey && apiKey === String(savedEx.apiKey || "").trim();
+    const apiSecret = incomingSecret || (sameKey ? String(savedEx.apiSecret || "").trim() : "");
+
+    if (!apiKey || !apiSecret) {
+      return reply.code(400).send({
+        ok: false,
+        error: `Informe API Key e API Secret de ${exchange === "binance" ? "Binance" : "Mercado Bitcoin"}.`,
+      });
+    }
+
+    return exchange === "binance"
+      ? testBinanceConnection({ apiKey, apiSecret })
+      : testMercadoBitcoinConnection({ apiKey, apiSecret });
+  });
+
+  app.put("/api/me/crypto", async (req, reply) => {
+    const body = req.body || {};
+    const user = masterStore.findUserById(req.user.id);
+    const saved = masterStore.getUserCryptoConfig(user) || {};
+    const nextCrypto = {};
+
+    for (const exKey of ["binance", "mercadoBitcoin"]) {
+      const label = exKey === "binance" ? "Binance" : "Mercado Bitcoin";
+      const incoming = body[exKey];
+      const prev = saved[exKey] || null;
+
+      if (incoming === undefined) {
+        if (prev?.apiKey && prev?.apiSecret) nextCrypto[exKey] = prev;
+        continue;
+      }
+      if (!incoming || incoming.disconnect === true) {
+        continue;
+      }
+
+      const apiKey = String(incoming.apiKey || "").trim();
+      const incomingSecret = String(incoming.apiSecret || "").trim();
+      if (!apiKey) {
+        continue;
+      }
+      const sameKey = prev && apiKey === String(prev.apiKey || "").trim();
+      const apiSecret = incomingSecret || (sameKey ? String(prev.apiSecret || "").trim() : "");
+      if (!apiSecret) {
+        return reply.code(400).send({ error: `Informe a API Secret de ${label}.` });
+      }
+      nextCrypto[exKey] = { apiKey, apiSecret };
+    }
+
+    const hasAny = Object.keys(nextCrypto).length > 0;
+    masterStore.updateUserConnection(user.id, {
+      cryptoConfig: hasAny ? nextCrypto : null,
+    });
+
+    let syncResult = null;
+    let syncError = null;
+    if (body.syncNow !== false && typeof runSyncForUser === "function") {
+      try {
+        syncResult = await runSyncForUser(user.id, true);
+        if (syncResult?.error) syncError = syncResult.error;
+      } catch (err) {
+        syncError = err.message;
+      }
+    }
+
+    return {
+      ok: true,
+      crypto: {
+        binance: {
+          enabled: Boolean(nextCrypto.binance),
+          apiKey: nextCrypto.binance?.apiKey || "",
+          hasApiSecret: Boolean(nextCrypto.binance),
+        },
+        mercadoBitcoin: {
+          enabled: Boolean(nextCrypto.mercadoBitcoin),
+          apiKey: nextCrypto.mercadoBitcoin?.apiKey || "",
+          hasApiSecret: Boolean(nextCrypto.mercadoBitcoin),
+        },
+      },
+      syncResult,
+      syncError,
     };
   });
 

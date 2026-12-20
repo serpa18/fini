@@ -52,7 +52,12 @@ function classificarAtivoB3(rawTicker, classeForcada = null) {
   if (!classe) {
     if (upper.startsWith("TESOURO")) {
       classe = "Tesouro";
-    } else if (["BTC", "ETH", "SOL", "USDT", "USDC", "BITCOIN", "ETHEREUM"].includes(upper)) {
+    } else if ([
+      "BTC", "ETH", "SOL", "USDT", "USDC", "BNB", "XRP", "ADA", "DOGE", "LINK",
+      "AVAX", "MATIC", "POL", "DOT", "LTC", "TRX", "TON", "SUI", "ARB", "OP",
+      "UNI", "AAVE", "NEAR", "APT", "FDUSD", "PAXG", "WBTC", "STETH",
+      "BITCOIN", "ETHEREUM", "SOLANA",
+    ].includes(upper)) {
       classe = "Criptoativos";
     } else if (ETFS_CONHECIDOS.has(upper)) {
       classe = "ETF";

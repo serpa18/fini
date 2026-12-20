@@ -1574,6 +1574,40 @@
   select, input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="url"], input[type="search"], input[type="date"], textarea {
     color: var(--texto) !important;
   }
+  .crypto-box {
+    background: var(--input-bg);
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .crypto-box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .crypto-box-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--texto);
+  }
+  .crypto-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--borda);
+    color: var(--texto2);
+  }
+  .crypto-badge.ativo {
+    color: var(--verde);
+    border-color: rgba(16, 185, 129, 0.35);
+    background: var(--verde-soft);
+  }
+  html[data-theme="light"] #cfgPaneCripto .conn-field input,
   html[data-theme="light"] .modal input,
   html[data-theme="light"] .modal select,
   html[data-theme="light"] .auth-card input,
@@ -2631,6 +2665,7 @@
     </div>
     <div class="cfg-tabs">
       <button type="button" class="cfg-tab ativo" data-cfg-tab="conexao">Minha Conexão</button>
+      <button type="button" class="cfg-tab" data-cfg-tab="cripto">Cripto</button>
       <button type="button" class="cfg-tab" data-cfg-tab="perfil">Perfil &amp; Backup</button>
       <button type="button" class="cfg-tab" data-cfg-tab="admin" id="cfgTabAdmin" style="display:none">Usuários &amp; Convites</button>
     </div>
@@ -2677,7 +2712,74 @@
       </div>
     </div>
 
-    <!-- Aba 2: Perfil & Backup Pessoal -->
+    <!-- Aba 2: Cripto (Binance & Mercado Bitcoin) -->
+    <div class="cfg-pane" id="cfgPaneCripto">
+      <div class="desc" style="margin-bottom:12px">Conecte suas corretoras com chaves <strong>Somente Leitura</strong>. Credenciais ficam criptografadas em AES-256-GCM apenas para a sua conta e os saldos são convertidos automaticamente para BRL.</div>
+
+      <div class="crypto-box">
+        <div class="crypto-box-head">
+          <span class="crypto-box-title">Binance</span>
+          <span class="crypto-badge" id="cfgBinStatus">Não conectada</span>
+        </div>
+        <details class="conn-steps">
+          <summary>Passo a passo: onde gerar API somente leitura na Binance</summary>
+          <ol>
+            <li>Acesse <strong>API Management</strong> no painel da Binance e clique em <strong>Create API → System generated</strong>.</li>
+            <li>Marque <strong>somente</strong> a permissão <strong>Enable Reading</strong> (não marque Trade nem Saque).</li>
+            <li>Copie a <strong>API Key</strong> e a <strong>Secret Key</strong> e cole abaixo.</li>
+          </ol>
+        </details>
+        <div class="conn-field">
+          <label for="cfgBinKey">API Key</label>
+          <input type="text" id="cfgBinKey" placeholder="Cole sua API Key da Binance" autocomplete="off">
+        </div>
+        <div class="conn-field">
+          <label for="cfgBinSecret">API Secret <span id="cfgBinSecretHint" style="font-weight:400;text-transform:none;color:var(--verde)"></span></label>
+          <input type="password" id="cfgBinSecret" placeholder="Deixe em branco para manter a atual" autocomplete="new-password">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+          <button type="button" class="btn-sec" id="btnDiscBinance" style="font-size:12px;padding:6px 12px;display:none">Desconectar</button>
+          <button type="button" class="btn-sec" id="btnTestBinance" style="font-size:12px;padding:6px 12px">Testar Binance</button>
+        </div>
+        <div class="conn-test-box" id="cfgBinTestRes"></div>
+      </div>
+
+      <div class="crypto-box">
+        <div class="crypto-box-head">
+          <span class="crypto-box-title">Mercado Bitcoin (API v4)</span>
+          <span class="crypto-badge" id="cfgMbStatus">Não conectada</span>
+        </div>
+        <details class="conn-steps">
+          <summary>Passo a passo: onde gerar API v4 somente leitura no Mercado Bitcoin</summary>
+          <ol>
+            <li>No Mercado Bitcoin, vá em <strong>Configurações → Chaves de API</strong> (com 2FA ativado).</li>
+            <li>Crie uma chave <strong>API v4</strong> com permissão <strong>Somente Leitura</strong>.</li>
+            <li>Copie a <strong>API Key</strong> (login) e o <strong>API Secret</strong> (senha) e cole abaixo.</li>
+          </ol>
+        </details>
+        <div class="conn-field">
+          <label for="cfgMbKey">API Key</label>
+          <input type="text" id="cfgMbKey" placeholder="Cole sua API Key v4 do Mercado Bitcoin" autocomplete="off">
+        </div>
+        <div class="conn-field">
+          <label for="cfgMbSecret">API Secret <span id="cfgMbSecretHint" style="font-weight:400;text-transform:none;color:var(--verde)"></span></label>
+          <input type="password" id="cfgMbSecret" placeholder="Deixe em branco para manter a atual" autocomplete="new-password">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+          <button type="button" class="btn-sec" id="btnDiscMb" style="font-size:12px;padding:6px 12px;display:none">Desconectar</button>
+          <button type="button" class="btn-sec" id="btnTestMb" style="font-size:12px;padding:6px 12px">Testar MB</button>
+        </div>
+        <div class="conn-test-box" id="cfgMbTestRes"></div>
+      </div>
+
+      <div class="auth-erro" id="cfgCriptoErro"></div>
+      <div class="auth-ok" id="cfgCriptoOk"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">
+        <button type="button" id="btnCfgSalvarCripto">Salvar e sincronizar cripto</button>
+      </div>
+    </div>
+
+    <!-- Aba 3: Perfil & Backup Pessoal -->
     <div class="cfg-pane" id="cfgPanePerfil">
       <div class="conn-field">
         <label for="cfgNome">Seu nome</label>
@@ -6029,6 +6131,7 @@ document.getElementById("btnOnbSalvar").addEventListener("click", async () => {
 function selecionarCfgTab(tab) {
   document.querySelectorAll("#modalConfig .cfg-tab[data-cfg-tab]").forEach((b) => b.classList.toggle("ativo", b.dataset.cfgTab === tab));
   document.getElementById("cfgPaneConexao").classList.toggle("ativo", tab === "conexao");
+  document.getElementById("cfgPaneCripto").classList.toggle("ativo", tab === "cripto");
   document.getElementById("cfgPanePerfil").classList.toggle("ativo", tab === "perfil");
   document.getElementById("cfgPaneAdmin").classList.toggle("ativo", tab === "admin");
   if (tab === "admin") carregarAdminPanel();
@@ -6042,12 +6145,56 @@ function atualizarCfgProviderUI() {
   document.getElementById("btnCfgTestar").style.display = cfgProviderType === "pluggy" ? "inline-flex" : "none";
 }
 
+function aplicarEstadoCryptoUI(crypto = {}) {
+  const bin = crypto?.binance || {};
+  const mb = crypto?.mercadoBitcoin || {};
+  const binSt = document.getElementById("cfgBinStatus");
+  const mbSt = document.getElementById("cfgMbStatus");
+  if (binSt) {
+    binSt.textContent = bin.enabled ? "Conectada" : "Não conectada";
+    binSt.classList.toggle("ativo", Boolean(bin.enabled));
+  }
+  if (mbSt) {
+    mbSt.textContent = mb.enabled ? "Conectada" : "Não conectada";
+    mbSt.classList.toggle("ativo", Boolean(mb.enabled));
+  }
+  document.getElementById("cfgBinKey").value = bin.apiKey || "";
+  document.getElementById("cfgBinSecret").value = "";
+  document.getElementById("cfgBinSecretHint").textContent = bin.hasApiSecret ? "(salva e criptografada)" : "";
+  document.getElementById("btnDiscBinance").style.display = bin.enabled ? "inline-flex" : "none";
+
+  document.getElementById("cfgMbKey").value = mb.apiKey || "";
+  document.getElementById("cfgMbSecret").value = "";
+  document.getElementById("cfgMbSecretHint").textContent = mb.hasApiSecret ? "(salva e criptografada)" : "";
+  document.getElementById("btnDiscMb").style.display = mb.enabled ? "inline-flex" : "none";
+}
+
+function renderCryptoTestResult(elId, d) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!d?.ok) {
+    el.innerHTML = `<div style="margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(251,113,133,.35);background:rgba(251,113,133,.08);color:var(--vermelho);font-size:12px">${escHtml(d?.error || "Falha ao conectar.")}</div>`;
+    return;
+  }
+  const prev = (d.assetsPreview || []).map((a) => `${escHtml(a.code)}: ${fmt(a.balance)}`).join(" · ");
+  const avisos = (d.notices || []).length ? `<div style="margin-top:4px;color:var(--texto2);font-size:11px">Aviso: ${escHtml(d.notices.join(" | "))}</div>` : "";
+  el.innerHTML = `<div style="margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid rgba(16,185,129,.35);background:var(--verde-soft);color:var(--texto);font-size:12px">
+    <strong style="color:var(--verde)">✓ ${escHtml(d.exchange)} conectada!</strong> ${d.assetsCount} ativo(s) · Total: <strong>${fmt(d.totalBrl || 0)}</strong>
+    ${prev ? `<div style="margin-top:4px;color:var(--texto2);font-size:11.5px">${prev}</div>` : ""}
+    ${avisos}
+  </div>`;
+}
+
 async function abrirModalConfig(tabInicial = "conexao") {
   document.getElementById("cfgConnErro").classList.remove("visivel");
   document.getElementById("cfgConnOk").classList.remove("visivel");
+  document.getElementById("cfgCriptoErro").classList.remove("visivel");
+  document.getElementById("cfgCriptoOk").classList.remove("visivel");
   document.getElementById("cfgPerfilErro").classList.remove("visivel");
   document.getElementById("cfgPerfilOk").classList.remove("visivel");
   document.getElementById("cfgTestResult").innerHTML = "";
+  document.getElementById("cfgBinTestRes").innerHTML = "";
+  document.getElementById("cfgMbTestRes").innerHTML = "";
   document.getElementById("modalConfig").classList.add("aberto");
   selecionarCfgTab(tabInicial);
 
@@ -6063,6 +6210,8 @@ async function abrirModalConfig(tabInicial = "conexao") {
     const items = conn.pluggy?.items || [];
     if (items.length) items.forEach((it) => addPluggyItemRow("cfgItemsList", it));
     else addPluggyItemRow("cfgItemsList");
+
+    aplicarEstadoCryptoUI(conn.crypto || {});
 
     document.getElementById("cfgNome").value = currentUser?.name || "";
     document.getElementById("cfgSenhaAtual").value = "";
@@ -6147,6 +6296,96 @@ document.getElementById("btnCfgSalvarConn").addEventListener("click", async () =
     errEl.classList.add("visivel");
   } finally {
     btn.disabled = false; btn.textContent = "Salvar conexão";
+  }
+});
+
+// ===== Cripto: testar, desconectar e salvar =====
+async function testarCorretoraCripto(exchange, keyId, secId, btnId, resId, labelPadrao) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = true; btn.textContent = "Testando…";
+  try {
+    const r = await fetch("/api/me/crypto/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        exchange,
+        apiKey: document.getElementById(keyId).value.trim(),
+        apiSecret: document.getElementById(secId).value.trim(),
+      }),
+    });
+    const d = await r.json();
+    renderCryptoTestResult(resId, d);
+  } catch (err) {
+    renderCryptoTestResult(resId, { ok: false, error: err.message });
+  } finally {
+    btn.disabled = false; btn.textContent = labelPadrao;
+  }
+}
+
+document.getElementById("btnTestBinance").addEventListener("click", () =>
+  testarCorretoraCripto("binance", "cfgBinKey", "cfgBinSecret", "btnTestBinance", "cfgBinTestRes", "Testar Binance")
+);
+document.getElementById("btnTestMb").addEventListener("click", () =>
+  testarCorretoraCripto("mercadoBitcoin", "cfgMbKey", "cfgMbSecret", "btnTestMb", "cfgMbTestRes", "Testar MB")
+);
+
+async function desconectarCorretoraCripto(exchange, label) {
+  if (!confirm(`Desconectar ${label}? Os saldos importados dessa corretora serão removidos da sua carteira.`)) return;
+  const errEl = document.getElementById("cfgCriptoErro");
+  const okEl = document.getElementById("cfgCriptoOk");
+  errEl.classList.remove("visivel"); okEl.classList.remove("visivel");
+  try {
+    const r = await fetch("/api/me/crypto", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [exchange]: { disconnect: true }, syncNow: true }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Erro ao desconectar.");
+    aplicarEstadoCryptoUI(d.crypto || {});
+    okEl.textContent = `${label} desconectada e saldos limpos.`;
+    okEl.classList.add("visivel");
+    try { await carregarVisao(); } catch {}
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  }
+}
+
+document.getElementById("btnDiscBinance").addEventListener("click", () => desconectarCorretoraCripto("binance", "Binance"));
+document.getElementById("btnDiscMb").addEventListener("click", () => desconectarCorretoraCripto("mercadoBitcoin", "Mercado Bitcoin"));
+
+document.getElementById("btnCfgSalvarCripto").addEventListener("click", async () => {
+  const btn = document.getElementById("btnCfgSalvarCripto");
+  const errEl = document.getElementById("cfgCriptoErro");
+  const okEl = document.getElementById("cfgCriptoOk");
+  errEl.classList.remove("visivel"); okEl.classList.remove("visivel");
+  btn.disabled = true; btn.textContent = "Salvando e sincronizando…";
+  try {
+    const binKey = document.getElementById("cfgBinKey").value.trim();
+    const binSec = document.getElementById("cfgBinSecret").value.trim();
+    const mbKey = document.getElementById("cfgMbKey").value.trim();
+    const mbSec = document.getElementById("cfgMbSecret").value.trim();
+    const payload = { syncNow: true };
+    if (binKey || binSec) payload.binance = { apiKey: binKey, apiSecret: binSec };
+    if (mbKey || mbSec) payload.mercadoBitcoin = { apiKey: mbKey, apiSecret: mbSec };
+    const r = await fetch("/api/me/crypto", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Erro ao salvar corretoras cripto.");
+    aplicarEstadoCryptoUI(d.crypto || {});
+    const avisos = Array.isArray(d.syncResult?.notices) && d.syncResult.notices.length ? ` Avisos: ${d.syncResult.notices.join(" | ")}` : "";
+    okEl.textContent = d.syncError ? `Salvo! Aviso na sincronização: ${d.syncError}` : `Chaves salvas e carteira cripto sincronizada!${avisos}`;
+    okEl.classList.add("visivel");
+    try { await carregarVisao(); } catch {}
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.add("visivel");
+  } finally {
+    btn.disabled = false; btn.textContent = "Salvar e sincronizar cripto";
   }
 });
 
@@ -6520,8 +6759,10 @@ carregarCardsMes = async function (saldoCache = null, invCache = null) {
     // Cobranças & Faturas
     const cfEl = document.getElementById("bentoCobFatBody");
     if (cfEl) {
-      const mesEsp = Number(cobResumo?.mesRefEsperado ?? cobResumo?.esperadoMes ?? 0);
-      const mesRec = Number(cobResumo?.mesRefRecebido ?? cobResumo?.recebidoMes ?? 0);
+      const mesRef = mesSelecionado || new Date().toISOString().slice(0, 7);
+      const mesObj = Array.isArray(cobResumo?.meses) ? cobResumo.meses.find((m) => m.mes === mesRef) : null;
+      const mesEsp = Number(mesObj?.esperado ?? cobResumo?.mesRefEsperado ?? cobResumo?.esperadoMes ?? 0);
+      const mesRec = Number(mesObj?.pago ?? cobResumo?.mesRefRecebido ?? cobResumo?.recebidoMes ?? 0);
       const cobPct = mesEsp > 0 ? Math.min(100, Math.round((mesRec / mesEsp) * 100)) : 0;
       const falta = Math.max(0, mesEsp - mesRec);
       const cobHtml = mesEsp > 0
@@ -6611,6 +6852,7 @@ const CMDK_BASE = [
   { label: "Alternar tema Escuro / Claro", sub: "Preferência visual", run: () => document.getElementById("btnTema")?.click() },
   { label: "Ativar/desativar modo privacidade", sub: "Ocultar valores", run: () => document.getElementById("btnPrivacidade")?.click() },
   { label: "Abrir Configurações", sub: "Conexão Pluggy, perfil e convites", run: () => abrirModalConfig("conexao") },
+  { label: "Configurar Cripto (Binance & Mercado Bitcoin)", sub: "API somente leitura", run: () => abrirModalConfig("cripto") },
   { label: "Abrir Backup & Exportação", sub: "CSV e cópia .db", run: () => document.getElementById("btnBackupExport")?.click() },
   { label: "Sincronizar contas agora", sub: "Atualizar via Pluggy", run: () => document.getElementById("btnSync")?.click() },
 ];

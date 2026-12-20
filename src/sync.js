@@ -334,7 +334,7 @@ function limparItensRemovidos(db, activeItemIds) {
     }
 
     const delInv = db.prepare(
-      `DELETE FROM investments WHERE item_id IS NOT NULL AND item_id NOT IN (${placeholders})`
+      `DELETE FROM investments WHERE item_id IS NOT NULL AND item_id NOT LIKE 'crypto:%' AND item_id NOT IN (${placeholders})`
     ).run(...activeSet);
     invRemoved = Number(delInv.changes) || 0;
 

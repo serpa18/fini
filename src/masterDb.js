@@ -60,6 +60,7 @@ function createMasterStore() {
       provider_type TEXT NOT NULL DEFAULT 'none',
       provider_config_enc TEXT,
       backup_config_enc TEXT,
+      crypto_config_enc TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
@@ -76,6 +77,9 @@ function createMasterStore() {
       created_at TEXT DEFAULT (datetime('now'))
     );
   `);
+
+  // Migração segura para bancos criados antes do suporte a corretoras cripto
+  try { masterDb.exec("ALTER TABLE users ADD COLUMN crypto_config_enc TEXT"); } catch (_) {}
 
   function getMeta(key) {
     return masterDb.prepare("SELECT value FROM master_meta WHERE key = ?").get(key)?.value || null;
@@ -172,7 +176,12 @@ function createMasterStore() {
     return cryptoHelper.decryptJson(user.backup_config_enc);
   }
 
-  function updateUserConnection(userId, { providerType, providerConfig, backupConfig, onboardingCompleted }) {
+  function getUserCryptoConfig(user) {
+    if (!user || !user.crypto_config_enc) return null;
+    return cryptoHelper.decryptJson(user.crypto_config_enc);
+  }
+
+  function updateUserConnection(userId, { providerType, providerConfig, backupConfig, cryptoConfig, onboardingCompleted }) {
     const sets = ["updated_at = datetime('now')"];
     const params = [];
 
@@ -187,6 +196,10 @@ function createMasterStore() {
     if (backupConfig !== undefined) {
       sets.push("backup_config_enc = ?");
       params.push(backupConfig ? cryptoHelper.encryptJson(backupConfig) : null);
+    }
+    if (cryptoConfig !== undefined) {
+      sets.push("crypto_config_enc = ?");
+      params.push(cryptoConfig ? cryptoHelper.encryptJson(cryptoConfig) : null);
     }
     if (onboardingCompleted !== undefined) {
       sets.push("onboarding_completed = ?");
@@ -462,6 +475,7 @@ function createMasterStore() {
     createUser,
     getUserProviderConfig,
     getUserBackupConfig,
+    getUserCryptoConfig,
     updateUserConnection,
     updateUserProfile,
     setUserActive,

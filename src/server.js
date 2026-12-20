@@ -8,6 +8,7 @@ const fastifyStatic = require("@fastify/static");
 const { createMasterStore } = require("./masterDb");
 const userDbManager = require("./userDb");
 const { syncUser, aplicarCorrecaoHistoricaCategorias } = require("./sync");
+const { syncCryptoForUser, hasCryptoConfigured } = require("./cryptoExchanges");
 const {
   monthly,
   ranking,
@@ -100,17 +101,25 @@ function createApp({ autoSyncOnBoot = true, enableCron = true } = {}) {
       return { skipped: true, reason: "Usuário inativo ou não encontrado." };
     }
     const provType = user.provider_type || "none";
-    if (provType !== "pluggy") {
-      return { skipped: true, reason: "Conta configurada sem conexão bancária automática." };
-    }
-    const pluggyConfig = masterStore.getUserProviderConfig(user);
-    if (!pluggyConfig || !pluggyConfig.clientId || !pluggyConfig.clientSecret) {
-      return { skipped: true, reason: "Credenciais Pluggy não configuradas." };
-    }
+    const pluggyConfig = provType === "pluggy" ? masterStore.getUserProviderConfig(user) : null;
+    const cryptoConfig = masterStore.getUserCryptoConfig(user);
+    const hasPluggy = provType === "pluggy" && Boolean(pluggyConfig?.clientId && pluggyConfig?.clientSecret);
+    const hasCrypto = hasCryptoConfigured(cryptoConfig);
 
     syncEmAndamento.add(userId);
     try {
       const db = userDbManager.getUserDb(userId);
+      if (!hasPluggy && !hasCrypto) {
+        if (forcar) {
+          const cleanRes = await syncCryptoForUser(db, null);
+          if (cleanRes.removedCount > 0) {
+            await registrarSnapshot(db);
+            return { skipped: false, totalAccounts: 0, txCount: 0, investmentsCount: 0, notices: cleanRes.notices, summary: cleanRes.summary };
+          }
+        }
+        return { skipped: true, reason: "Nenhuma conexão bancária ou cripto configurada." };
+      }
+
       aplicarCorrecaoHistoricaCategorias(db);
 
       let deveSincronizar = forcar;
@@ -126,10 +135,35 @@ function createApp({ autoSyncOnBoot = true, enableCron = true } = {}) {
 
       if (!deveSincronizar) return { skipped: true, reason: "Sincronizado recentemente." };
 
-      const res = await syncUser(db, pluggyConfig);
-      proventos.importarDeTransacoes(db);
+      let totalAccounts = 0;
+      let txCount = 0;
+      let investmentsCount = 0;
+      const notices = [];
+      const summary = [];
+
+      if (hasPluggy) {
+        const res = await syncUser(db, pluggyConfig);
+        if (res && !res.skipped) {
+          totalAccounts += res.totalAccounts || 0;
+          txCount += res.txCount || 0;
+          investmentsCount += res.investmentsCount || 0;
+          if (Array.isArray(res.notices)) notices.push(...res.notices);
+          if (Array.isArray(res.summary)) summary.push(...res.summary);
+        }
+        proventos.importarDeTransacoes(db);
+      }
+
+      const cryptoRes = await syncCryptoForUser(db, cryptoConfig);
+      investmentsCount += cryptoRes.investmentsCount || 0;
+      if (Array.isArray(cryptoRes.notices)) notices.push(...cryptoRes.notices);
+      if (Array.isArray(cryptoRes.summary)) summary.push(...cryptoRes.summary);
+
+      const syncedAt = new Date().toISOString();
+      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)").run("last_sync_at", syncedAt);
+      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)").run("last_sync_summary", JSON.stringify({ syncedAt, items: summary }));
+
       await registrarSnapshot(db);
-      return res;
+      return { skipped: false, totalAccounts, txCount, investmentsCount, notices, summary };
     } catch (err) {
       console.error(`[Sync ${userId}] Erro:`, err.message);
       return { skipped: false, error: err.message };
@@ -141,7 +175,8 @@ function createApp({ autoSyncOnBoot = true, enableCron = true } = {}) {
   async function runSyncAllUsers(forcar = false) {
     const users = masterStore.listUsers().filter((u) => u.active);
     for (const u of users) {
-      if ((u.provider_type || "none") === "pluggy") {
+      const hasCrypto = hasCryptoConfigured(masterStore.getUserCryptoConfig(u));
+      if ((u.provider_type || "none") === "pluggy" || hasCrypto) {
         await runSyncForUser(u.id, forcar);
       }
     }
