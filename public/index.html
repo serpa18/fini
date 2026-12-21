@@ -580,9 +580,13 @@
     }
     #tabelaRecentes table, #tabelaTodas table, #cobTabela table { min-width: 560px; }
 
-    .tx-toolbar { flex-direction: column; align-items: stretch; }
-    .tx-periodo { width: 100%; }
-    .tx-periodo select { flex: 1; }
+    .tx-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+    .tx-busca { flex: 0 0 auto !important; width: 100%; min-width: 0; height: 42px !important; }
+    .tx-periodo { flex: 0 0 auto !important; width: 100%; height: 42px !important; }
+    .tx-periodo select { flex: 1; min-width: 0; }
+    #cobrancas .tabs, #cobTabela { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #cobrancas .tabs { flex-wrap: nowrap; }
+    #cobrancas .tabs .tab { white-space: nowrap; flex: 0 0 auto; font-size: 12px; padding: 7px 10px; }
     .tabs { display: flex; width: 100%; }
     .tab { flex: 1; text-align: center; }
 
@@ -1670,6 +1674,124 @@
   html[data-theme="light"] .icone-cat { background: var(--pill-wrap-bg) !important; color: var(--texto) !important; }
   html[data-theme="light"] .rosca-center .total { color: var(--texto) !important; }
   html[data-theme="light"] .tx-cat-btn { background: var(--pill-wrap-bg) !important; color: var(--texto2) !important; border-color: var(--borda) !important; }
+  /* ===== Pente Fino: Unificação Dark/Light + Zero Overflow ===== */
+  .layout, .conteudo, .secao, .painel, .card, .bento-card { max-width: 100%; min-width: 0; }
+  .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .modal { max-height: 88vh; overflow-y: auto; padding-bottom: 24px !important; }
+  .cfg-pane.ativo { padding-bottom: 8px; }
+  .tx-busca { min-height: 42px; height: 42px; }
+  .tx-busca input { min-width: 0; width: 100%; }
+  .regra-item {
+    background: var(--input-bg) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto) !important;
+  }
+  .regra-item span { min-width: 0; overflow-wrap: anywhere; }
+  .regra-item code { color: var(--texto) !important; font-weight: 600; }
+  #editCatRegrasBox > div:last-child { max-height: 190px !important; }
+  .cob-nav-mes {
+    background: var(--card) !important;
+    border: 1px solid var(--borda) !important;
+    max-width: 100%;
+  }
+  .cob-nav-mes .filtro-mes { background: transparent !important; border: 0 !important; color: var(--texto) !important; min-width: 0; }
+  .cob-nav-mes .btn-cob-seta {
+    background: var(--pill-wrap-bg) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto) !important;
+    flex-shrink: 0;
+  }
+  .cob-nav-mes .btn-cob-seta:hover { background: var(--row-hover) !important; border-color: var(--borda-forte) !important; color: var(--texto) !important; }
+  .cob-prog-box { background: var(--input-bg) !important; border: 1px solid var(--borda) !important; }
+  .cob-prog-topo { color: var(--texto2) !important; }
+  .cob-prog-topo strong:not(.positivo):not(.negativo) { color: var(--texto) !important; }
+  .cob-prog-barra, .cat-barra, .inv-barra, .inv-inst-barra { background: var(--pill-wrap-bg) !important; }
+  .bkp-env-card, .conn-test-line, .aviso, .inv-footer, .inv-sim-resultado, .status-card {
+    background: var(--input-bg) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto) !important;
+  }
+  .modal input, .modal select, .inv-sim-campo input, .inv-sim-campo select,
+  .inv-filtros-bar input, .inv-filtros-bar select,
+  .auth-field input, .onb-card input, .conn-field input {
+    background: var(--input-bg) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto) !important;
+  }
+  select option { background: var(--card) !important; color: var(--texto) !important; }
+  .tab { color: var(--texto2) !important; }
+  .tab.ativo {
+    background: var(--pill-active-bg) !important;
+    color: var(--pill-active-fg) !important;
+    border-color: var(--pill-active-bg) !important;
+  }
+  .icone-cat, .mini-ico, .inv-icone {
+    background: var(--pill-wrap-bg) !important;
+    border-color: var(--borda) !important;
+    color: var(--texto) !important;
+  }
+  .tx-cat-btn {
+    background: var(--pill-wrap-bg) !important;
+    border: 1px solid var(--borda) !important;
+    color: var(--texto2) !important;
+  }
+  .tx-cat-btn:hover { background: var(--row-hover) !important; border-color: var(--borda-forte) !important; color: var(--texto) !important; }
+  .tx-cat-btn.manual { background: var(--verde-soft) !important; border-color: rgba(16, 185, 129, 0.35) !important; color: var(--verde) !important; }
+  .cat-linha, .inv-inst-linha, .orc-linha, thead th { border-bottom: 1px solid var(--borda) !important; }
+  .perfil:hover { background: var(--pill-wrap-bg) !important; border-color: var(--borda-forte) !important; }
+  .filtro-mes svg { width: 15px; height: 15px; flex-shrink: 0; }
+  .adm-table th, .adm-table td { color: var(--texto) !important; border-color: var(--borda) !important; }
+  .adm-table th { color: var(--texto2) !important; }
+  html[data-theme="light"] button:not(.btn-sec):not(.btn-mini):not(.link):not(.nav-item):not(.btn-cmdk):not(.btn-theme-toggle):not(.bento-period-btn):not(.cfg-tab):not(.tx-cat-btn):not(.btn-cob-seta):not(.cmdk-item):not(.onb-opt) {
+    background: #111111 !important;
+    color: #FFFFFF !important;
+    border-color: #111111 !important;
+  }
+  html[data-theme="light"] button:not(.btn-sec):not(.btn-mini):not(.link):not(.nav-item):not(.btn-cmdk):not(.btn-theme-toggle):not(.bento-period-btn):not(.cfg-tab):not(.tx-cat-btn):not(.btn-cob-seta):not(.cmdk-item):not(.onb-opt):hover {
+    background: #262626 !important;
+    border-color: #262626 !important;
+    color: #FFFFFF !important;
+  }
+  html[data-theme="light"] .btn-sec,
+  html[data-theme="light"] button.btn-sec,
+  html[data-theme="light"] .btn-mini,
+  html[data-theme="light"] button.btn-mini {
+    background: var(--pill-wrap-bg) !important;
+    color: var(--texto) !important;
+    border-color: var(--borda) !important;
+  }
+  html[data-theme="light"] .btn-sec:hover,
+  html[data-theme="light"] button.btn-sec:hover,
+  html[data-theme="light"] .btn-mini:hover,
+  html[data-theme="light"] button.btn-mini:hover {
+    background: #E4E4DF !important;
+    color: #111111 !important;
+    border-color: var(--borda-forte) !important;
+  }
+  html[data-theme="light"] .btn-mini.perigo:hover {
+    color: #DC2626 !important;
+    background: rgba(220, 38, 38, 0.10) !important;
+    border-color: rgba(220, 38, 38, 0.35) !important;
+  }
+  html[data-theme="light"] button.link:hover { background: var(--row-hover) !important; color: var(--verde) !important; }
+  html[data-theme="light"] .onb-overlay { background: rgba(247, 247, 245, 0.92) !important; }
+  html[data-theme="light"] input[type="month"], html[data-theme="light"] input[type="date"] { color-scheme: light; }
+  html[data-theme="light"] .cob-badge.pago, html[data-theme="light"] .inv-status {
+    color: #059669 !important; background: rgba(5, 150, 105, 0.12) !important; border-color: rgba(5, 150, 105, 0.30) !important;
+  }
+  html[data-theme="light"] .cob-badge.pendente {
+    color: #B45309 !important; background: rgba(245, 158, 11, 0.14) !important; border-color: rgba(245, 158, 11, 0.32) !important;
+  }
+  html[data-theme="light"] .cob-badge.atrasado {
+    color: #DC2626 !important; background: rgba(220, 38, 38, 0.12) !important; border-color: rgba(220, 38, 38, 0.30) !important;
+  }
+  html[data-theme="light"] .prov-tipo-badge,
+  html[data-theme="light"] .variacao,
+  html[data-theme="light"] .inv-badge,
+  html[data-theme="light"] .inv-classe-pill,
+  html[data-theme="light"] .inv-tipo-badge { border-color: var(--borda) !important; }
+  html[data-theme="light"] * { scrollbar-color: rgba(0, 0, 0, .18) transparent; }
+  html[data-theme="light"] ::selection { background: #111111; color: #FFFFFF; }
   h1, h2, h3, .painel h2, .painel-topo h2, .cat-nome, .legenda .l b,
   .inv-titulo, .inv-dist h3, .dist-leg-nome, .inv-inst h3, .inv-inst-info .nome {
     color: var(--texto) !important;
@@ -1742,11 +1864,20 @@
     .topo h1 { font-size: 22px !important; }
     .bento-hero-val { font-size: 30px; }
     .bento-hero-val .centavos { font-size: 19px; }
-    .acoes { width: 100%; flex-wrap: nowrap; }
-    #btnSync { flex: 1; height: 42px; justify-content: center; white-space: nowrap; font-size: 13px; padding: 0 12px; }
+    .acoes { width: 100%; max-width: 100%; flex-wrap: nowrap; gap: 6px !important; }
+    #btnSync { flex: 1; min-width: 0; height: 40px; justify-content: center; white-space: nowrap; font-size: 12.5px; padding: 0 10px; }
     #btnPrivacidade, #btnBackupExport, #btnConfigMobile, #btnLogout, #btnTema {
-      width: 40px !important; height: 40px !important; min-width: 40px !important; padding: 0 !important;
+      width: 38px !important; height: 38px !important; min-width: 38px !important; padding: 0 !important;
     }
+    .cob-toolbar { flex-direction: column; align-items: stretch; gap: 10px; width: 100%; max-width: 100%; }
+    .cob-toolbar .filtro-mes { width: 100%; min-width: 0; }
+    .cob-nav-mes { width: 100%; max-width: 100%; justify-content: space-between; }
+    .cob-nav-mes .filtro-mes { flex: 1; min-width: 0; width: auto !important; }
+    .cob-nav-mes .filtro-mes select { flex: 1; min-width: 0; }
+    #btnNovoCliente { width: 100%; justify-content: center; }
+    .inv-filtros-bar { flex-direction: column; align-items: stretch; }
+    .inv-filtros-bar input, .inv-filtros-bar select { width: 100%; min-width: 0; }
+    .filtro-mes svg { width: 15px; height: 15px; flex-shrink: 0; }
     .bottom-nav {
       grid-template-columns: repeat(5, 1fr) !important;
       background: var(--bg-topbar) !important;
@@ -2485,7 +2616,7 @@
       </button>
       <button type="button" id="btnRemoverEncerrar" class="btn-sec" style="justify-content:flex-start;text-align:left;padding:12px 14px;border:1px solid var(--borda)">
         <div>
-          <div style="font-weight:700;color:#fbbf24" id="lblRemoverEncerrar">Encerrar contrato a partir deste mês</div>
+          <div style="font-weight:700;color:#d97706" id="lblRemoverEncerrar">Encerrar contrato a partir deste mês</div>
           <div style="font-size:11.5px;color:var(--texto2);font-weight:400;margin-top:2px">Para de cobrar deste mês em diante, preservando o histórico dos meses anteriores.</div>
         </div>
       </button>
@@ -2769,7 +2900,7 @@
         </div>
         <div class="conn-test-box" id="cfgTestResult"></div>
       </div>
-      <div id="cfgNoneMsg" style="display:none;padding:14px;border-radius:12px;background:#111111;border:1px solid rgba(255,255,255,.08);font-size:13px;color:#C4C4C4;margin-bottom:12px">
+      <div id="cfgNoneMsg" style="display:none;padding:14px;border-radius:12px;background:var(--input-bg);border:1px solid var(--borda);font-size:13px;color:var(--texto2);margin-bottom:12px">
         Sua conta está em modo <strong>sem banco conectado</strong>. Cobranças, operações de investimentos e lançamentos manuais funcionam normalmente.
       </div>
       <div class="auth-erro" id="cfgConnErro"></div>
@@ -2861,7 +2992,7 @@
         <label for="cfgSenhaNova">Nova senha (mín. 8 caracteres)</label>
         <input type="password" id="cfgSenhaNova" placeholder="••••••••">
       </div>
-      <div style="border-top:1px solid rgba(255,255,255,.08);margin:16px 0 12px;padding-top:14px">
+      <div style="border-top:1px solid var(--borda);margin:16px 0 12px;padding-top:14px">
         <div style="font-size:13px;font-weight:600;margin-bottom:6px">Google Drive pessoal (opcional)</div>
         <div class="desc" style="margin-bottom:10px">Se quiser cópia automática no seu próprio Google Drive, informe a URL e token do Web App Apps Script (<code>scripts/gdrive-backup-webhook.gs</code>).</div>
         <div class="conn-field">
@@ -2882,16 +3013,16 @@
 
     <!-- Aba 3: Admin — Usuários & Convites -->
     <div class="cfg-pane" id="cfgPaneAdmin">
-      <div style="background:#111111;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;margin-bottom:16px">
+      <div style="background:var(--input-bg);border:1px solid var(--borda);border-radius:12px;padding:14px;margin-bottom:16px">
         <div style="font-size:13px;font-weight:600;margin-bottom:8px">Gerar novo convite</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
           <div style="flex:1;min-width:180px">
-            <label style="display:block;font-size:11px;color:#A8A8A8;margin-bottom:4px">Identificação (opcional)</label>
-            <input type="text" id="admInvLabel" placeholder="Ex.: João / Família" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;background:#0A0A0A;border:1px solid rgba(255,255,255,.14);color:#FFF;font-size:13px">
+            <label style="display:block;font-size:11px;color:var(--texto2);margin-bottom:4px">Identificação (opcional)</label>
+            <input type="text" id="admInvLabel" placeholder="Ex.: João / Família" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;background:var(--card);border:1px solid var(--borda);color:var(--texto);font-size:13px">
           </div>
           <div style="width:100px">
-            <label style="display:block;font-size:11px;color:#A8A8A8;margin-bottom:4px">Validade (dias)</label>
-            <input type="number" id="admInvDias" value="7" min="1" max="365" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;background:#0A0A0A;border:1px solid rgba(255,255,255,.14);color:#FFF;font-size:13px">
+            <label style="display:block;font-size:11px;color:var(--texto2);margin-bottom:4px">Validade (dias)</label>
+            <input type="number" id="admInvDias" value="7" min="1" max="365" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;background:var(--card);border:1px solid var(--borda);color:var(--texto);font-size:13px">
           </div>
           <button type="button" id="btnAdmGerarConvite">Gerar convite</button>
         </div>
@@ -4510,7 +4641,7 @@ function renderTabelaPosicoes() {
                 </td>
                 <td style="text-align:right;font-weight:600">${fmtQtd(p.cotas)}</td>
                 <td style="text-align:right">
-                  <div style="font-weight:700;color:#fff">${fmt(p.precoMedio)}</div>
+                  <div style="font-weight:700;color:var(--texto)">${fmt(p.precoMedio)}</div>
                   ${subPM}
                 </td>
                 <td style="text-align:right;color:#38bdf8;font-weight:600" title="Preço mínimo de venda por cota para empatar já descontando a taxa de corretagem">
@@ -6275,8 +6406,8 @@ function addPluggyItemRow(containerId, item = { name: "", itemId: "" }) {
   const row = document.createElement("div");
   row.className = "conn-item-row";
   row.innerHTML = `
-    <input type="text" class="item-name" placeholder="Nome (ex.: Nubank)" value="${escHtml(item.name || "")}" style="padding:9px 10px;border-radius:10px;background:#121212;border:1px solid rgba(255,255,255,.14);color:#FFF;font-size:13px">
-    <input type="text" class="item-id" placeholder="Item ID (UUID)" value="${escHtml(item.itemId || "")}" style="padding:9px 10px;border-radius:10px;background:#121212;border:1px solid rgba(255,255,255,.14);color:#FFF;font-size:12.5px;font-family:'JetBrains Mono',monospace">
+    <input type="text" class="item-name" placeholder="Nome (ex.: Nubank)" value="${escHtml(item.name || "")}" style="padding:9px 10px;border-radius:10px;background:var(--input-bg);border:1px solid var(--borda);color:var(--texto);font-size:13px">
+    <input type="text" class="item-id" placeholder="Item ID (UUID)" value="${escHtml(item.itemId || "")}" style="padding:9px 10px;border-radius:10px;background:var(--input-bg);border:1px solid var(--borda);color:var(--texto);font-size:12.5px;font-family:'JetBrains Mono',monospace">
     <button type="button" class="btn-sec" title="Remover" style="height:36px;padding:0;justify-content:center">×</button>
   `;
   row.querySelector("button").addEventListener("click", () => {
