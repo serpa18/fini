@@ -81,7 +81,7 @@ Painel financeiro pessoal **auto-hospedado** (com **Binance e Mercado Bitcoin** 
 - **Faturas abertas e passadas do ano todo** (`/api/faturas/resumo?ano=&cartao=`): paginação automática em `/bills` na Pluggy com **reconstrução pelas compras no cartão** quando o banco não devolve faturas fechadas antigas (ignorando pagamentos de fatura/`Transferências`).
 - **Gráfico de evolução mensal**: destaca o **mês que mais utilizou o cartão** (pico do ano em âmbar) com linha tracejada da **média anual**, adaptado aos modos Dark e Light.
 - **Média mensal por categoria no cartão**: consumo médio em `Alimentação`, `Compras`, `Transporte`, `Assinaturas`, etc., com `% da fatura`, barra proporcional, total anual e mês de pico.
-- **Filtros por Ano e Cartão** + **Histórico unificado** (Abertas, Fechadas e Compras no cartão) com comparativo `vs. Média` e pagamento mínimo.
+- **Filtros por Ano e Cartão** + **Histórico unificado** (Abertas, Fechadas e Compras no cartão) com nomes simplificados por banco (e distinção automática por titular ou *Adicional* quando há mais de um cartão no mesmo banco), comparativo `vs. Média` e pagamento mínimo.
 
 ### Investimentos, Operações & Proventos (Multi-Corretora)
 - **Suporte multi-corretora** (Banco Inter, XP, Nubank, BTG e demais instituições Pluggy), com paginação em `/v2/investments` e diagnóstico individual de sincronização por banco.

@@ -212,6 +212,8 @@ function initUserSchema(db) {
   if (!colsAcc.includes("status")) db.exec("ALTER TABLE accounts ADD COLUMN status TEXT");
   if (!colsAcc.includes("item_id")) db.exec("ALTER TABLE accounts ADD COLUMN item_id TEXT");
   if (!colsAcc.includes("institution")) db.exec("ALTER TABLE accounts ADD COLUMN institution TEXT");
+  if (!colsAcc.includes("owner")) db.exec("ALTER TABLE accounts ADD COLUMN owner TEXT");
+  if (!colsAcc.includes("holder_type")) db.exec("ALTER TABLE accounts ADD COLUMN holder_type TEXT");
 
   const colsInv = db.prepare("PRAGMA table_info(investments)").all().map((c) => c.name);
   if (!colsInv.includes("item_id")) db.exec("ALTER TABLE investments ADD COLUMN item_id TEXT");

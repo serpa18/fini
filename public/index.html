@@ -3876,12 +3876,7 @@ async function carregarFaturas() {
     const selCard = document.getElementById("fatCartao");
     if (selCard) {
       const opts = [`<option value="todos">Todos os cartões</option>`]
-        .concat((data.cartoes || []).map((c) => {
-          const label = c.instituicao && !String(c.nome || "").toLowerCase().includes(String(c.instituicao).toLowerCase())
-            ? `${c.instituicao} · ${c.nome}`
-            : (c.nome || c.instituicao || "Cartão");
-          return `<option value="${escHtml(c.id)}">${escHtml(label)}</option>`;
-        }));
+        .concat((data.cartoes || []).map((c) => `<option value="${escHtml(c.id)}">${escHtml(c.nome || c.instituicao || "Cartão")}</option>`));
       selCard.innerHTML = opts.join("");
       selCard.value = data.cardId || "todos";
     }
@@ -3984,7 +3979,7 @@ async function carregarFaturas() {
                 const refData = h.due_date ? `${mesNome(h.mes)} <div class="sub" style="font-size:11px">Vence ${fmtData(h.due_date)}</div>` : mesNome(h.mes);
                 const subCard = h.origem === "compras"
                   ? `${h.qtdCompras} compra${h.qtdCompras === 1 ? "" : "s"} no cartão`
-                  : (h.minimum_payment !== null ? `Mínimo: ${fmt(h.minimum_payment)}` : (h.instituicao || ""));
+                  : (h.minimum_payment !== null ? `Mínimo: ${fmt(h.minimum_payment)}` : "");
                 const diff = h.vsMediaPct;
                 const diffHtml = diff === null
                   ? "—"

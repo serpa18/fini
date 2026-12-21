@@ -138,14 +138,96 @@ function investimentos(db) {
   ).all();
 }
 
+function primeiroNomeFormatado(owner) {
+  const first = String(owner || "").trim().split(/\s+/)[0] || "";
+  if (first.length < 2 || !/[a-zA-ZÀ-ÿ]/.test(first)) return "";
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+}
+
+function formatarNomesCartoes(cards) {
+  const nameMap = new Map();
+  const grupos = new Map();
+  for (const c of cards || []) {
+    const banco = String(c.institution || c.instituicao || c.name || c.nome || "Cartão").trim() || "Cartão";
+    const key = banco.toLowerCase();
+    if (!grupos.has(key)) grupos.set(key, { banco, list: [] });
+    grupos.get(key).list.push(c);
+  }
+
+  for (const { banco, list } of grupos.values()) {
+    if (list.length === 1) {
+      nameMap.set(list[0].id, banco);
+      continue;
+    }
+
+    const sorted = [...list].sort((a, b) => {
+      const rank = (x) => {
+        const ht = String(x.holder_type || "").toUpperCase();
+        if (ht === "MAIN") return 0;
+        if (ht === "ADDITIONAL") return 2;
+        return 1;
+      };
+      return (rank(a) - rank(b)) || ((Number(b.balance) || 0) - (Number(a.balance) || 0));
+    });
+
+    const firstNames = sorted.map((c) => primeiroNomeFormatado(c.owner));
+    const distinctNames = new Set(firstNames.filter(Boolean));
+    const allNamedAndDistinct = firstNames.every(Boolean) && distinctNames.size >= 2;
+
+    if (allNamedAndDistinct) {
+      const counts = new Map();
+      sorted.forEach((c, i) => {
+        const fn = firstNames[i];
+        const n = (counts.get(fn) || 0) + 1;
+        counts.set(fn, n);
+        nameMap.set(c.id, n === 1 ? `${banco} (${fn})` : `${banco} (${fn} ${n})`);
+      });
+    } else {
+      const mainFirst = firstNames[0] || "";
+      let addCount = 0;
+      const totalAdd = sorted.length - 1;
+      sorted.forEach((c, i) => {
+        if (i === 0) {
+          nameMap.set(c.id, banco);
+        } else {
+          const fn = firstNames[i];
+          if (fn && fn !== mainFirst) {
+            nameMap.set(c.id, `${banco} (${fn})`);
+          } else {
+            addCount++;
+            nameMap.set(c.id, totalAdd === 1 ? `${banco} (Adicional)` : `${banco} (Adicional ${addCount + 1})`);
+          }
+        }
+      });
+    }
+  }
+  return nameMap;
+}
+
 function faturas(db) {
-  return db.prepare(
-    `SELECT b.id, b.card_id, ac.name AS cartao, b.due_date, b.total_amount, b.minimum_payment, b.status
+  const accCards = db.prepare(
+    `SELECT id, name, institution, balance, owner, holder_type
+     FROM accounts
+     WHERE UPPER(COALESCE(type, '')) LIKE '%CREDIT%'
+        OR UPPER(COALESCE(subtype, '')) = 'CREDIT_CARD'`
+  ).all();
+  const nameMap = formatarNomesCartoes(accCards);
+  const rows = db.prepare(
+    `SELECT b.id, b.card_id, ac.name AS cartao, ac.institution AS instituicao, b.due_date, b.total_amount, b.minimum_payment, b.status
      FROM bills b
      LEFT JOIN accounts ac ON ac.id = b.card_id
      WHERE b.due_date IS NULL OR date(b.due_date) >= date('now')
      ORDER BY b.due_date ASC`
   ).all();
+  return rows.map((b) => ({
+    id: b.id,
+    card_id: b.card_id,
+    cartao: nameMap.get(b.card_id) || b.instituicao || b.cartao || "Cartão",
+    due_date: b.due_date,
+    total_amount: b.total_amount,
+    minimum_payment: b.minimum_payment,
+    status: b.status,
+  }));
 }
 
 function faturasResumo(db, { ano = null, cardId = null } = {}) {
@@ -155,23 +237,36 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
 
   // 1) Cartões de crédito conhecidos (accounts + eventuais órfãos em bills)
   const accCards = db.prepare(
-    `SELECT id, name, institution, balance
+    `SELECT id, name, institution, balance, owner, holder_type
      FROM accounts
      WHERE UPPER(COALESCE(type, '')) LIKE '%CREDIT%'
         OR UPPER(COALESCE(subtype, '')) = 'CREDIT_CARD'
      ORDER BY COALESCE(institution, name), name`
   ).all();
-  const cardMap = new Map();
+  const rawCardsMap = new Map();
   for (const c of accCards) {
-    cardMap.set(c.id, { id: c.id, nome: c.name || "Cartão", instituicao: c.institution || null, balance: Number(c.balance) || 0 });
+    rawCardsMap.set(c.id, {
+      id: c.id,
+      nome: c.name || "Cartão",
+      instituicao: c.institution || null,
+      balance: Number(c.balance) || 0,
+      owner: c.owner || null,
+      holder_type: c.holder_type || null,
+    });
   }
   const billCardIds = db.prepare("SELECT DISTINCT card_id FROM bills WHERE card_id IS NOT NULL").all();
   for (const r of billCardIds) {
-    if (!cardMap.has(r.card_id)) {
-      cardMap.set(r.card_id, { id: r.card_id, nome: "Cartão", instituicao: null, balance: 0 });
+    if (!rawCardsMap.has(r.card_id)) {
+      rawCardsMap.set(r.card_id, { id: r.card_id, nome: "Cartão", instituicao: null, balance: 0, owner: null, holder_type: null });
     }
   }
-  const cartoes = [...cardMap.values()];
+  const cardNameMap = formatarNomesCartoes([...rawCardsMap.values()]);
+  const cartoes = [...rawCardsMap.values()].map((c) => ({
+    id: c.id,
+    nome: cardNameMap.get(c.id) || c.instituicao || c.nome || "Cartão",
+    instituicao: c.instituicao,
+    balance: c.balance,
+  }));
   const cardIds = cartoes.map((c) => c.id);
 
   // 2) Anos disponíveis (bills + compras no cartão)
@@ -373,7 +468,7 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       id: b.id,
       mes,
       card_id: b.card_id,
-      cartao: b.cartao || "Cartão",
+      cartao: cardNameMap.get(b.card_id) || b.instituicao || b.cartao || "Cartão",
       instituicao: b.instituicao || null,
       due_date: b.due_date || null,
       close_date: b.close_date || null,
@@ -398,7 +493,7 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
         id: `tx:${m.mes}:${c.card_id}`,
         mes: m.mes,
         card_id: c.card_id,
-        cartao: c.cartao,
+        cartao: cardNameMap.get(c.card_id) || c.instituicao || c.cartao || "Cartão",
         instituicao: c.instituicao,
         due_date: null,
         close_date: null,

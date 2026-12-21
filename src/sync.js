@@ -380,7 +380,7 @@ async function syncUser(db, pluggyConfig) {
 
   const rulesCtx = carregarContextoRegras(db);
   const upAcc = db.prepare(
-    "INSERT OR REPLACE INTO accounts (id, name, type, subtype, balance, status, item_id, institution) VALUES (?,?,?,?,?,?,?,?)"
+    "INSERT OR REPLACE INTO accounts (id, name, type, subtype, balance, status, item_id, institution, owner, holder_type) VALUES (?,?,?,?,?,?,?,?,?,?)"
   );
   const upTx = db.prepare(
     `INSERT OR REPLACE INTO transactions (id, account_id, date, amount, description, category, merchant, installment_number, total_installments, status, manual_category)
@@ -426,7 +426,18 @@ async function syncUser(db, pluggyConfig) {
     totalAccounts += accounts.length;
 
     for (const a of accounts) {
-      upAcc.run(a.id, a.name, a.type, a.subtype || null, a.balance ?? null, a.status || "UPDATED", itemId, institution);
+      upAcc.run(
+        a.id,
+        a.name,
+        a.type,
+        a.subtype || null,
+        a.balance ?? null,
+        a.status || "UPDATED",
+        itemId,
+        institution,
+        a.owner || null,
+        a.creditData?.holderType || null
+      );
 
       if (!produtos.length || produtos.includes("TRANSACTIONS")) {
         try {
