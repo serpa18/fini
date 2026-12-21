@@ -1559,13 +1559,43 @@
   .bento-tx-val { font-family: "JetBrains Mono", monospace; font-size: 12.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   /* Cards, painéis e tabelas unificados ao tema Dark/Light */
-  .card, .painel, .inv-card, .inv-dist, .inv-patrimonio, .bkp-env-card, .modal, .auth-card, .onb-card {
+  .card, .painel, .inv-card, .inv-dist, .inv-inst, .inv-header, .bkp-env-card, .modal, .auth-card, .onb-card {
     background: var(--card) !important;
     border: 1px solid var(--borda) !important;
     border-top-color: var(--borda-top) !important;
     color: var(--texto) !important;
     box-shadow: var(--shadow-card) !important;
   }
+  .card.hero, .inv-header {
+    background: var(--card) !important;
+    border: 1px solid var(--borda) !important;
+    border-left: 1px solid var(--borda) !important;
+    border-top-color: var(--borda-top) !important;
+    color: var(--texto) !important;
+  }
+  .inv-patrimonio {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .inv-inst-valor .v { color: var(--texto) !important; }
+  .inv-badge { color: var(--texto); }
+  html[data-theme="light"] .card::before,
+  html[data-theme="light"] .painel::before,
+  html[data-theme="light"] .inv-card::before,
+  html[data-theme="light"] .inv-dist::before,
+  html[data-theme="light"] .inv-inst::before,
+  html[data-theme="light"] .inv-header::before,
+  html[data-theme="light"] .modal::before,
+  html[data-theme="light"] .card.hero::after,
+  html[data-theme="light"] .inv-header::after { display: none !important; }
+  html[data-theme="light"] .adm-badge.info { background: var(--pill-wrap-bg) !important; color: var(--texto) !important; }
+  html[data-theme="light"] .auth-eye:hover,
+  html[data-theme="light"] .auth-toggle-link:hover { color: var(--texto) !important; background: var(--row-hover) !important; }
+  html[data-theme="light"] .cards .card:hover,
+  html[data-theme="light"] .inv-card:hover,
+  html[data-theme="light"] .painel.mini:hover { border-color: var(--borda-forte) !important; }
   .card .value, .painel .value, .inv-valor, .inv-patrimonio .valor, h2, h3, .cat-nome { color: var(--texto); }
   .card .value.positivo, .positivo { color: var(--verde) !important; }
   .card .value.negativo, .negativo { color: var(--vermelho) !important; }
