@@ -178,8 +178,18 @@ function createPluggyClient(config = {}) {
 
   async function getBills(accountId) {
     try {
-      const data = await api(`/bills?accountId=${encodeURIComponent(accountId)}`);
-      if (data.results) return data.results;
+      const all = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const data = await api(`/bills?accountId=${encodeURIComponent(accountId)}&pageSize=100&page=${page}`);
+        const rows = Array.isArray(data?.results) ? data.results : [];
+        if (!rows.length) break;
+        all.push(...rows);
+        totalPages = Number(data?.totalPages) || 1;
+        page++;
+      } while (page <= totalPages && page <= 5);
+      if (all.length) return all;
     } catch {
       // tenta o endpoint legado (cartão)
     }

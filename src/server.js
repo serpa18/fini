@@ -20,6 +20,7 @@ const {
   investimentos,
   investimentosPorInstituicao,
   faturas,
+  faturasResumo,
   syncInfo,
 } = require("./analyze");
 const registerFeatures = require("./features");
@@ -65,6 +66,7 @@ function createApp({ autoSyncOnBoot = true, enableCron = true } = {}) {
   app.get("/api/investimentos", (req) => investimentos(req.userDb));
   app.get("/api/investimentos/instituicoes", (req) => investimentosPorInstituicao(req.userDb));
   app.get("/api/faturas", (req) => faturas(req.userDb));
+  app.get("/api/faturas/resumo", (req) => faturasResumo(req.userDb, { ano: req.query.ano, cardId: req.query.cartao }));
   app.get("/api/syncinfo", (req) => syncInfo(req.userDb));
 
   // ===== Perfil do usuário autenticado =====

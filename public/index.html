@@ -1607,6 +1607,40 @@
     border-color: rgba(16, 185, 129, 0.35);
     background: var(--verde-soft);
   }
+  /* ===== Aba Faturas (Bento Pro) ===== */
+  .fat-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .fat-toolbar .filtro-mes svg { width: 15px !important; height: 15px !important; flex-shrink: 0; }
+  .fat-toolbar .filtro-mes select { flex: 1; min-width: 0; }
+  .fat-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .fat-kpi-pico .value { color: #F59E0B !important; }
+  .fat-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .fat-chart-box { position: relative; height: 270px; width: 100%; }
+  .fat-cat-list { display: flex; flex-direction: column; gap: 11px; max-height: 310px; overflow-y: auto; padding-right: 2px; }
+  .fat-cat-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--borda); }
+  .fat-cat-top { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+  .fat-cat-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .fat-cat-name { font-size: 13px; font-weight: 600; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fat-cat-avg { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--texto); white-space: nowrap; }
+  .fat-cat-avg span { font-family: Inter, sans-serif; font-size: 11px; font-weight: 500; color: var(--texto2); }
+  .fat-cat-track { height: 5px; border-radius: 999px; background: var(--pill-wrap-bg); overflow: hidden; }
+  .fat-cat-fill { height: 100%; border-radius: 999px; transition: width .35s ease; }
+  .fat-cat-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--texto2); flex-wrap: wrap; }
+  .fat-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .fat-badge.aberta { color: #38BDF8; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.28); }
+  .fat-badge.fechada { color: var(--verde); background: var(--verde-soft); border: 1px solid rgba(16, 185, 129, 0.28); }
+  .fat-badge.compras { color: var(--texto2); background: var(--pill-wrap-bg); border: 1px solid var(--borda); }
+  .fat-badge.pico { color: #F59E0B; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.30); margin-left: 6px; }
+  .fat-note { font-size: 11.5px; color: var(--texto2); margin-top: 8px; line-height: 1.45; }
+  body.modo-privado .fat-blur { filter: blur(8px); user-select: none; }
+  @media (max-width: 1080px) {
+    .fat-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fat-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .fat-kpis { grid-template-columns: 1fr; }
+    .fat-chart-box { height: 225px; }
+    .fat-toolbar .filtro-mes { flex: 1 1 140px; min-width: 0; }
+  }
   html[data-theme="light"] #cfgPaneCripto .conn-field input,
   html[data-theme="light"] .modal input,
   html[data-theme="light"] .modal select,
@@ -2068,7 +2102,41 @@
 
     <!-- ===== FATURAS ===== -->
     <section class="secao" id="faturas">
-      <div class="cards" id="faturasCards"></div>
+      <div class="fat-toolbar">
+        <div class="filtro-mes">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+          <span>Ano</span>
+          <select id="fatAno"></select>
+        </div>
+        <div class="filtro-mes">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+          <span>Cartão</span>
+          <select id="fatCartao"><option value="todos">Todos os cartões</option></select>
+        </div>
+      </div>
+
+      <div class="fat-kpis" id="faturasKpis"></div>
+
+      <div class="fat-grid">
+        <div class="painel" style="margin-bottom:0">
+          <div class="painel-topo"><h2>Evolução das Faturas no Ano</h2></div>
+          <div class="desc" id="fatChartDesc">Total mensal (faturas fechadas/abertas ou compras no cartão) • tracejado = média anual</div>
+          <div class="fat-chart-box"><canvas id="graficoFaturasMes"></canvas></div>
+          <div class="fat-note" id="fatChartNote"></div>
+        </div>
+
+        <div class="painel" style="margin-bottom:0">
+          <div class="painel-topo"><h2>Média mensal por categoria</h2></div>
+          <div class="desc" id="fatCatDesc">Consumo médio mensal no cartão (alimentação, compras, transporte…)</div>
+          <div class="fat-cat-list" id="fatCategoriasLista"></div>
+        </div>
+      </div>
+
+      <div class="painel">
+        <div class="painel-topo"><h2>Histórico de Faturas (Abertas &amp; Passadas)</h2></div>
+        <div class="desc" id="fatHistDesc">Faturas oficiais do banco e meses reconstruídos pelas compras do cartão</div>
+        <div id="fatHistoricoArea"></div>
+      </div>
     </section>
 
     <!-- ===== INVESTIMENTOS ===== -->
@@ -3537,39 +3605,256 @@ document.getElementById("orcSalvar").addEventListener("click", async () => {
   carregarOrcamento();
 });
 
-// ===== Faturas =====
-async function carregarFaturas() {
-  const area = document.getElementById("faturasCards");
-  try {
-    const fats = await fetch("/api/faturas").then(r => r.json());
+// ===== Faturas (Histórico Anual, Pico Mensal & Média por Categoria) =====
+let graficoFaturasMes = null;
+let fatResumoCache = null;
+let fatAnoSel = "";
+let fatCartaoSel = "todos";
 
-    if (!fats.length) {
-      area.innerHTML = `<div class="card">
-        <div class="label">Próximas faturas</div>
-        <div class="value neutro">—</div>
-        <div class="sub">Seu banco não devolve faturas via Pluggy</div>
+function renderGraficoFaturasMes() {
+  const canvas = document.getElementById("graficoFaturasMes");
+  if (!canvas || !window.Chart || !fatResumoCache) return;
+  const meses = Array.isArray(fatResumoCache.meses) ? fatResumoCache.meses : [];
+  const resumo = fatResumoCache.resumo || {};
+  const media = Number(resumo.mediaFatura) || 0;
+  const picoMes = resumo.maiorMes?.mes || null;
+
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const tickColor = isLight ? "#4B5563" : "#8a8fb5";
+  const legColor = isLight ? "#1F2937" : "#b8bce0";
+  const gridColor = isLight ? "rgba(17,17,17,.08)" : "rgba(255,255,255,.06)";
+  const barNormal = isLight ? "rgba(5,150,105,0.78)" : "rgba(16,185,129,0.78)";
+  const barZero = isLight ? "rgba(17,17,17,0.06)" : "rgba(255,255,255,0.05)";
+  const barPico = "#F59E0B";
+  const avgColor = isLight ? "#E11D48" : "#FB7185";
+
+  if (graficoFaturasMes) graficoFaturasMes.destroy();
+  graficoFaturasMes = new Chart(canvas, {
+    data: {
+      labels: meses.map((m) => mesCurto(m.mes)),
+      datasets: [
+        {
+          type: "bar",
+          label: "Fatura / Consumo",
+          data: meses.map((m) => m.total),
+          backgroundColor: meses.map((m) => (m.total <= 0 ? barZero : (m.mes === picoMes ? barPico : barNormal))),
+          borderRadius: 6,
+          maxBarThickness: 36,
+          order: 2,
+        },
+        {
+          type: "line",
+          label: `Média anual (${fmt(media)})`,
+          data: meses.map(() => media),
+          borderColor: avgColor,
+          borderDash: [6, 5],
+          borderWidth: 1.75,
+          pointRadius: 0,
+          fill: false,
+          order: 1,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { labels: { color: legColor, usePointStyle: true, pointStyle: "circle", padding: 14, font: { size: 11.5 } } },
+        tooltip: {
+          padding: 12, backgroundColor: "rgba(14,14,16,.96)", titleColor: "#FFFFFF",
+          bodyColor: "#cbd5e1", borderColor: "rgba(255,255,255,.14)", borderWidth: 1,
+          callbacks: {
+            title: (items) => {
+              const m = meses[items[0].dataIndex];
+              return m ? `${mesNome(m.mes)}${m.mes === picoMes && m.total > 0 ? " · Pico do ano" : ""}` : "";
+            },
+            label: (ctx) => {
+              if (ctx.dataset.type === "line") return ` ${ctx.dataset.label}`;
+              const m = meses[ctx.dataIndex];
+              if (!m || m.total <= 0) return " Sem movimentação";
+              const tag = m.origem === "fatura" ? " (fatura oficial)" : " (compras no cartão)";
+              const diff = media > 0 ? Math.round(((m.total - media) / media) * 100) : null;
+              const diffTxt = diff !== null ? ` · ${diff >= 0 ? "+" : ""}${diff}% vs média` : "";
+              return ` ${fmt(m.total)}${tag}${diffTxt}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { color: tickColor, font: { size: 11 } }, grid: { display: false } },
+        y: {
+          beginAtZero: true,
+          ticks: { color: tickColor, maxTicksLimit: 5, font: { size: 11 }, callback: fmtEixo },
+          grid: { color: gridColor },
+          border: { display: false },
+        },
+      },
+    },
+  });
+}
+
+async function carregarFaturas() {
+  const kpisEl = document.getElementById("faturasKpis");
+  const catEl = document.getElementById("fatCategoriasLista");
+  const histEl = document.getElementById("fatHistoricoArea");
+  try {
+    const qs = new URLSearchParams();
+    if (fatAnoSel) qs.set("ano", fatAnoSel);
+    if (fatCartaoSel && fatCartaoSel !== "todos") qs.set("cartao", fatCartaoSel);
+    const data = await fetch(`/api/faturas/resumo?${qs.toString()}`).then((r) => r.json());
+    fatResumoCache = data;
+    fatAnoSel = data.ano || "";
+
+    // Popula seletores
+    const selAno = document.getElementById("fatAno");
+    if (selAno) {
+      selAno.innerHTML = (data.anosDisponiveis || [data.ano]).map((a) => `<option value="${escHtml(a)}">${escHtml(a)}</option>`).join("");
+      selAno.value = data.ano;
+    }
+    const selCard = document.getElementById("fatCartao");
+    if (selCard) {
+      const opts = [`<option value="todos">Todos os cartões</option>`]
+        .concat((data.cartoes || []).map((c) => {
+          const label = c.instituicao && !String(c.nome || "").toLowerCase().includes(String(c.instituicao).toLowerCase())
+            ? `${c.instituicao} · ${c.nome}`
+            : (c.nome || c.instituicao || "Cartão");
+          return `<option value="${escHtml(c.id)}">${escHtml(label)}</option>`;
+        }));
+      selCard.innerHTML = opts.join("");
+      selCard.value = data.cardId || "todos";
+    }
+
+    const r = data.resumo || {};
+    const maior = r.maiorMes;
+    const prinCat = r.principalCategoria;
+
+    // KPIs
+    kpisEl.innerHTML = `
+      <div class="card">
+        <div class="label">Faturas em aberto</div>
+        <div class="value ${r.abertasTotal > 0 ? "neutro" : "positivo"} fat-blur">${r.abertasTotal > 0 ? fmtCompact(r.abertasTotal) : "R$ 0,00"}</div>
+        <div class="sub">${r.abertasQtd > 0 ? `${r.abertasQtd} aberta(s)${r.proximoVencimento ? " • vence " + fmtData(r.proximoVencimento) : ""}` : "Nenhuma fatura aberta no momento"}</div>
+      </div>
+      <div class="card">
+        <div class="label">Média mensal (${escHtml(data.ano)})</div>
+        <div class="value neutro fat-blur">${r.mediaFatura > 0 ? fmtCompact(r.mediaFatura) : "—"}</div>
+        <div class="sub">${r.mesesAtivos > 0 ? `Total no ano: ${fmt(r.totalAno)} (${r.mesesAtivos} ${r.mesesAtivos === 1 ? "mês" : "meses"})` : "Sem dados no ano"}</div>
+      </div>
+      <div class="card fat-kpi-pico">
+        <div class="label">Mês que mais utilizou</div>
+        <div class="value fat-blur">${maior ? mesCurto(maior.mes) : "—"}</div>
+        <div class="sub fat-blur">${maior ? `${fmt(maior.total)}${maior.acimaMediaPct > 0 ? ` (+${maior.acimaMediaPct}% acima da média)` : ""}` : "Sem movimentação no ano"}</div>
+      </div>
+      <div class="card">
+        <div class="label">Maior média por categoria</div>
+        <div class="value neutro fat-blur">${prinCat ? fmtCompact(prinCat.mediaMensal) : "—"}</div>
+        <div class="sub">${prinCat ? `${escHtml(prinCat.categoria)}/mês (${prinCat.pctTotal}% do cartão)` : "Sem compras no cartão"}</div>
       </div>`;
+
+    // Gráfico mensal
+    const descEl = document.getElementById("fatChartDesc");
+    if (descEl) {
+      descEl.textContent = maior
+        ? `Pico em ${mesNome(maior.mes)} (${fmt(maior.total)}) • barra âmbar = maior mês • linha tracejada = média anual`
+        : `Total mensal de ${data.ano} • linha tracejada = média anual`;
+    }
+    const noteEl = document.getElementById("fatChartNote");
+    if (noteEl) {
+      const temComprasFallback = (data.meses || []).some((m) => m.origem === "compras");
+      noteEl.textContent = temComprasFallback
+        ? "Quando o banco não devolve faturas fechadas antigas pela Pluggy, o gráfico usa automaticamente o total das compras do cartão em cada mês (excluindo pagamentos de fatura)."
+        : "";
+    }
+    renderGraficoFaturasMes();
+
+    // Médias por categoria
+    const catDesc = document.getElementById("fatCatDesc");
+    if (catDesc) {
+      catDesc.textContent = r.mesesComCompras > 0
+        ? `Média calculada sobre ${r.mesesComCompras} mês(es) com compras no cartão em ${data.ano} (${fmt(r.totalComprasAno)} no total)`
+        : `Sem compras categorizadas no cartão em ${data.ano}`;
+    }
+    const cats = Array.isArray(data.categorias) ? data.categorias : [];
+    if (!cats.length) {
+      catEl.innerHTML = `<div class="vazio" style="padding:20px 8px">Sem compras no cartão registradas em ${escHtml(data.ano)}.</div>`;
     } else {
-      const totalFuturo = fats.reduce((s, f) => s + (f.total_amount || 0), 0);
-      const cards = [
-        `<div class="card">
-          <div class="label">Próximas faturas</div>
-          <div class="value positivo">${fmtCompact(totalFuturo)}</div>
-          <div class="sub">${fats.length} fatura(s) em aberto</div>
-        </div>`,
-        ...fats.slice(0, 5).map(f => `
-          <div class="card">
-            <div class="label">${escHtml(f.cartao || "Cartão")} • Vence ${fmtData(f.due_date)}</div>
-            <div class="value positivo">${fmtCompact(f.total_amount)}</div>
-            <div class="sub">Mínimo: ${fmt(f.minimum_payment)}</div>
-          </div>`),
-      ];
-      area.innerHTML = cards.join("");
+      const maxMedia = cats[0].mediaMensal || 1;
+      catEl.innerHTML = cats.slice(0, 10).map((c, idx) => {
+        const cor = PALETA_CAT[idx % PALETA_CAT.length];
+        const wPct = Math.max(4, Math.round((c.mediaMensal / maxMedia) * 100));
+        const picoTxt = c.picoMes ? `Pico: ${mesCurto(c.picoMes.mes)} (${fmt(c.picoMes.valor)})` : "";
+        return `<div class="fat-cat-item">
+          <div class="fat-cat-top">
+            <div class="fat-cat-left">
+              <span class="icone-cat" style="width:28px;height:28px;font-size:13px">${iconeCat(c.categoria)}</span>
+              <span class="fat-cat-name">${escHtml(c.categoria)}</span>
+            </div>
+            <div class="fat-cat-avg fat-blur">${fmt(c.mediaMensal)} <span>/mês</span></div>
+          </div>
+          <div class="fat-cat-track"><div class="fat-cat-fill" style="width:${wPct}%;background:${cor}"></div></div>
+          <div class="fat-cat-meta fat-blur">
+            <span>${c.pctTotal}% • ${fmt(c.totalAno)} no ano (${c.qtdTransacoes} compra${c.qtdTransacoes === 1 ? "" : "s"})</span>
+            <span>${picoTxt}</span>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    // Histórico de faturas (abertas + fechadas + meses reconstruídos por compras)
+    const hist = Array.isArray(data.historico) ? data.historico : [];
+    if (!hist.length) {
+      histEl.innerHTML = `<div class="vazio">Nenhuma fatura ou compra no cartão encontrada para ${escHtml(data.ano)}.</div>`;
+    } else {
+      histEl.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mês / Vencimento</th>
+                <th>Cartão</th>
+                <th>Status / Origem</th>
+                <th style="text-align:right">Valor</th>
+                <th style="text-align:right">vs. Média</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${hist.map((h) => {
+                const refData = h.due_date ? `${mesNome(h.mes)} <div class="sub" style="font-size:11px">Vence ${fmtData(h.due_date)}</div>` : mesNome(h.mes);
+                const subCard = h.origem === "compras"
+                  ? `${h.qtdCompras} compra${h.qtdCompras === 1 ? "" : "s"} no cartão`
+                  : (h.minimum_payment !== null ? `Mínimo: ${fmt(h.minimum_payment)}` : (h.instituicao || ""));
+                const diff = h.vsMediaPct;
+                const diffHtml = diff === null
+                  ? "—"
+                  : `<span class="${diff > 0 ? "negativo" : "positivo"}">${diff > 0 ? "+" : ""}${diff}%</span>`;
+                return `<tr>
+                  <td>${refData}</td>
+                  <td><div style="font-weight:600;color:var(--texto)">${escHtml(h.cartao || "Cartão")}</div>${subCard ? `<div class="sub fat-blur" style="font-size:11px">${escHtml(subCard)}</div>` : ""}</td>
+                  <td><span class="fat-badge ${escHtml(h.statusKind || "compras")}">${escHtml(h.statusLabel || "—")}</span>${h.isPico ? `<span class="fat-badge pico">Pico</span>` : ""}</td>
+                  <td style="text-align:right;font-family:'JetBrains Mono',monospace;font-weight:600" class="fat-blur">${fmt(h.total_amount)}</td>
+                  <td style="text-align:right;font-family:'JetBrains Mono',monospace">${diffHtml}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
     }
   } catch (err) {
-    area.innerHTML = blocoErro("Não foi possível carregar as faturas.");
+    kpisEl.innerHTML = blocoErro("Não foi possível carregar as faturas.");
+    catEl.innerHTML = "";
+    histEl.innerHTML = "";
   }
 }
+
+document.getElementById("fatAno")?.addEventListener("change", (e) => {
+  fatAnoSel = e.target.value;
+  carregarFaturas();
+});
+document.getElementById("fatCartao")?.addEventListener("change", (e) => {
+  fatCartaoSel = e.target.value;
+  carregarFaturas();
+});
 
 // ===== Investimentos =====
 function renderInvestimentos(invRes, invInst, wealthHist = []) {
@@ -6620,6 +6905,7 @@ function aplicarTemaUI(tema) {
   try { renderGraficoPatrimonioHome(); } catch {}
   try { if (typeof renderFluxo === "function" && dadosMensais.length) renderFluxo(); } catch {}
   try { if (typeof renderGraficoPatrimonio === "function" && wealthCache.length >= 2) renderGraficoPatrimonio(); } catch {}
+  try { if (typeof renderGraficoFaturasMes === "function" && fatResumoCache) renderGraficoFaturasMes(); } catch {}
 }
 document.getElementById("btnTema")?.addEventListener("click", () => {
   const atual = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";

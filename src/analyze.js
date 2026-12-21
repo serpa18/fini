@@ -148,6 +148,302 @@ function faturas(db) {
   ).all();
 }
 
+function faturasResumo(db, { ano = null, cardId = null } = {}) {
+  const filtroCard = cardId && cardId !== "todos" ? String(cardId) : null;
+  const anoAtual = String(new Date().getFullYear());
+  const hojeIso = new Date().toISOString().slice(0, 10);
+
+  // 1) Cartões de crédito conhecidos (accounts + eventuais órfãos em bills)
+  const accCards = db.prepare(
+    `SELECT id, name, institution, balance
+     FROM accounts
+     WHERE UPPER(COALESCE(type, '')) LIKE '%CREDIT%'
+        OR UPPER(COALESCE(subtype, '')) = 'CREDIT_CARD'
+     ORDER BY COALESCE(institution, name), name`
+  ).all();
+  const cardMap = new Map();
+  for (const c of accCards) {
+    cardMap.set(c.id, { id: c.id, nome: c.name || "Cartão", instituicao: c.institution || null, balance: Number(c.balance) || 0 });
+  }
+  const billCardIds = db.prepare("SELECT DISTINCT card_id FROM bills WHERE card_id IS NOT NULL").all();
+  for (const r of billCardIds) {
+    if (!cardMap.has(r.card_id)) {
+      cardMap.set(r.card_id, { id: r.card_id, nome: "Cartão", instituicao: null, balance: 0 });
+    }
+  }
+  const cartoes = [...cardMap.values()];
+  const cardIds = cartoes.map((c) => c.id);
+
+  // 2) Anos disponíveis (bills + compras no cartão)
+  const anosSet = new Set([anoAtual]);
+  const billYears = db.prepare(
+    "SELECT DISTINCT strftime('%Y', COALESCE(due_date, close_date)) AS y FROM bills WHERE COALESCE(due_date, close_date) IS NOT NULL"
+  ).all();
+  for (const r of billYears) { if (r.y && /^\d{4}$/.test(r.y)) anosSet.add(r.y); }
+  if (cardIds.length) {
+    const ph = cardIds.map(() => "?").join(",");
+    const txYears = db.prepare(
+      `SELECT DISTINCT strftime('%Y', date) AS y FROM transactions WHERE account_id IN (${ph}) AND amount < 0 AND date IS NOT NULL`
+    ).all(...cardIds);
+    for (const r of txYears) { if (r.y && /^\d{4}$/.test(r.y)) anosSet.add(r.y); }
+  }
+  const anosDisponiveis = [...anosSet].sort((a, b) => b.localeCompare(a));
+  const anoRef = ano && /^\d{4}$/.test(String(ano)) ? String(ano) : (anosDisponiveis[0] || anoAtual);
+
+  // 3) Faturas em aberto (todas as datas)
+  const abertasSql = filtroCard
+    ? `SELECT b.id, b.card_id, ac.name AS cartao, b.due_date, b.total_amount, b.minimum_payment, b.status
+       FROM bills b LEFT JOIN accounts ac ON ac.id = b.card_id
+       WHERE b.card_id = ? AND (b.due_date IS NULL OR date(b.due_date) >= date('now'))
+       ORDER BY b.due_date ASC`
+    : `SELECT b.id, b.card_id, ac.name AS cartao, b.due_date, b.total_amount, b.minimum_payment, b.status
+       FROM bills b LEFT JOIN accounts ac ON ac.id = b.card_id
+       WHERE b.due_date IS NULL OR date(b.due_date) >= date('now')
+       ORDER BY b.due_date ASC`;
+  const abertasRows = filtroCard ? db.prepare(abertasSql).all(filtroCard) : db.prepare(abertasSql).all();
+  const abertasTotal = abertasRows.reduce((s, f) => s + (Number(f.total_amount) || 0), 0);
+  const proximoVencimento = abertasRows.find((f) => f.due_date)?.due_date || null;
+
+  // 4) Faturas oficiais do ano (abertas + fechadas/passadas)
+  const billsAnoSql = filtroCard
+    ? `SELECT b.id, b.card_id, ac.name AS cartao, ac.institution AS instituicao,
+              b.due_date, b.close_date, b.total_amount, b.minimum_payment, b.status
+       FROM bills b LEFT JOIN accounts ac ON ac.id = b.card_id
+       WHERE b.card_id = ? AND strftime('%Y', COALESCE(b.due_date, b.close_date)) = ?
+       ORDER BY COALESCE(b.due_date, b.close_date) DESC`
+    : `SELECT b.id, b.card_id, ac.name AS cartao, ac.institution AS instituicao,
+              b.due_date, b.close_date, b.total_amount, b.minimum_payment, b.status
+       FROM bills b LEFT JOIN accounts ac ON ac.id = b.card_id
+       WHERE strftime('%Y', COALESCE(b.due_date, b.close_date)) = ?
+       ORDER BY COALESCE(b.due_date, b.close_date) DESC`;
+  const billsAno = filtroCard
+    ? db.prepare(billsAnoSql).all(filtroCard, anoRef)
+    : db.prepare(billsAnoSql).all(anoRef);
+
+  const oficiaisPorMes = new Map();
+  for (const b of billsAno) {
+    const dt = String(b.due_date || b.close_date || "");
+    const mes = dt.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(mes)) continue;
+    const prev = oficiaisPorMes.get(mes) || { total: 0, qtd: 0 };
+    prev.total += Math.max(0, Number(b.total_amount) || 0);
+    prev.qtd += 1;
+    oficiaisPorMes.set(mes, prev);
+  }
+
+  // 5) Compras no cartão de crédito no ano (fallback mensal + médias por categoria)
+  const txCardSql = filtroCard
+    ? `SELECT t.id, t.account_id, ac.name AS cartao, ac.institution AS instituicao,
+              t.date, t.amount, COALESCE(NULLIF(TRIM(t.category), ''), 'Outros') AS category
+       FROM transactions t
+       JOIN accounts ac ON ac.id = t.account_id
+       WHERE t.account_id = ?
+         AND (UPPER(COALESCE(ac.type, '')) LIKE '%CREDIT%' OR UPPER(COALESCE(ac.subtype, '')) = 'CREDIT_CARD')
+         AND strftime('%Y', t.date) = ?
+         AND t.amount < 0
+         AND COALESCE(t.category, '') <> 'Transferências'
+       ORDER BY t.date DESC`
+    : `SELECT t.id, t.account_id, ac.name AS cartao, ac.institution AS instituicao,
+              t.date, t.amount, COALESCE(NULLIF(TRIM(t.category), ''), 'Outros') AS category
+       FROM transactions t
+       JOIN accounts ac ON ac.id = t.account_id
+       WHERE (UPPER(COALESCE(ac.type, '')) LIKE '%CREDIT%' OR UPPER(COALESCE(ac.subtype, '')) = 'CREDIT_CARD')
+         AND strftime('%Y', t.date) = ?
+         AND t.amount < 0
+         AND COALESCE(t.category, '') <> 'Transferências'
+       ORDER BY t.date DESC`;
+  const txCards = filtroCard
+    ? db.prepare(txCardSql).all(filtroCard, anoRef)
+    : db.prepare(txCardSql).all(anoRef);
+
+  const comprasPorMes = new Map();
+  const catMap = new Map();
+  const mesesComComprasSet = new Set();
+  let totalComprasAno = 0;
+
+  for (const tx of txCards) {
+    const val = Math.abs(Number(tx.amount) || 0);
+    if (val <= 0) continue;
+    const mes = String(tx.date || "").slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(mes)) continue;
+    mesesComComprasSet.add(mes);
+    totalComprasAno += val;
+
+    let mEntry = comprasPorMes.get(mes);
+    if (!mEntry) {
+      mEntry = { total: 0, qtd: 0, porCartao: new Map() };
+      comprasPorMes.set(mes, mEntry);
+    }
+    mEntry.total += val;
+    mEntry.qtd += 1;
+    const cPrev = mEntry.porCartao.get(tx.account_id) || {
+      card_id: tx.account_id,
+      cartao: tx.cartao || "Cartão",
+      instituicao: tx.instituicao || null,
+      total: 0,
+      qtd: 0,
+    };
+    cPrev.total += val;
+    cPrev.qtd += 1;
+    mEntry.porCartao.set(tx.account_id, cPrev);
+
+    let catEntry = catMap.get(tx.category);
+    if (!catEntry) {
+      catEntry = { categoria: tx.category, totalAno: 0, qtdTransacoes: 0, meses: new Map() };
+      catMap.set(tx.category, catEntry);
+    }
+    catEntry.totalAno += val;
+    catEntry.qtdTransacoes += 1;
+    catEntry.meses.set(mes, (catEntry.meses.get(mes) || 0) + val);
+  }
+
+  // 6) Série de 12 meses (oficial quando houver, senão compras no cartão)
+  const meses = [];
+  for (let i = 1; i <= 12; i++) {
+    const mes = `${anoRef}-${String(i).padStart(2, "0")}`;
+    const oficial = oficiaisPorMes.get(mes);
+    const compras = comprasPorMes.get(mes);
+    const valorOficial = oficial ? Number(oficial.total.toFixed(2)) : 0;
+    const valorCompras = compras ? Number(compras.total.toFixed(2)) : 0;
+    let total = 0;
+    let origem = "vazio";
+    if (valorOficial > 0) {
+      total = valorOficial;
+      origem = "fatura";
+    } else if (valorCompras > 0) {
+      total = valorCompras;
+      origem = "compras";
+    }
+    meses.push({
+      mes,
+      total,
+      valorOficial,
+      valorCompras,
+      qtdFaturas: oficial?.qtd || 0,
+      qtdCompras: compras?.qtd || 0,
+      origem,
+    });
+  }
+
+  const mesesComMov = meses.filter((m) => m.total > 0);
+  const totalAno = Number(meses.reduce((s, m) => s + m.total, 0).toFixed(2));
+  const mesesAtivos = mesesComMov.length;
+  const mediaFatura = mesesAtivos > 0 ? Number((totalAno / mesesAtivos).toFixed(2)) : 0;
+
+  let maiorMes = null;
+  let menorMes = null;
+  if (mesesComMov.length) {
+    const mx = mesesComMov.reduce((a, b) => (b.total > a.total ? b : a));
+    const mn = mesesComMov.reduce((a, b) => (b.total < a.total ? b : a));
+    maiorMes = {
+      mes: mx.mes,
+      total: mx.total,
+      origem: mx.origem,
+      acimaMediaPct: mediaFatura > 0 ? Math.round(((mx.total - mediaFatura) / mediaFatura) * 100) : 0,
+    };
+    menorMes = { mes: mn.mes, total: mn.total, origem: mn.origem };
+  }
+
+  // 7) Médias mensais por categoria (denominador = meses reais com compras no cartão)
+  const mesesComCompras = Math.max(1, mesesComComprasSet.size);
+  const categorias = [...catMap.values()].map((c) => {
+    let picoMes = null;
+    for (const [m, v] of c.meses.entries()) {
+      if (!picoMes || v > picoMes.valor) picoMes = { mes: m, valor: Number(v.toFixed(2)) };
+    }
+    return {
+      categoria: c.categoria,
+      totalAno: Number(c.totalAno.toFixed(2)),
+      mediaMensal: Number((c.totalAno / mesesComCompras).toFixed(2)),
+      pctTotal: totalComprasAno > 0 ? Number(((c.totalAno / totalComprasAno) * 100).toFixed(1)) : 0,
+      qtdTransacoes: c.qtdTransacoes,
+      mesesAtivos: c.meses.size,
+      picoMes,
+    };
+  }).sort((a, b) => b.totalAno - a.totalAno);
+
+  // 8) Histórico unificado (faturas oficiais abertas/fechadas + fallback compras mensais)
+  const historico = [];
+  for (const b of billsAno) {
+    const dt = String(b.due_date || b.close_date || "");
+    const mes = dt.slice(0, 7);
+    const total = Number(b.total_amount) || 0;
+    const isOpen = String(b.status || "").toUpperCase() === "OPEN" || (b.due_date && b.due_date.slice(0, 10) >= hojeIso);
+    historico.push({
+      id: b.id,
+      mes,
+      card_id: b.card_id,
+      cartao: b.cartao || "Cartão",
+      instituicao: b.instituicao || null,
+      due_date: b.due_date || null,
+      close_date: b.close_date || null,
+      total_amount: Number(total.toFixed(2)),
+      minimum_payment: b.minimum_payment ?? null,
+      qtdCompras: comprasPorMes.get(mes)?.porCartao.get(b.card_id)?.qtd || 0,
+      origem: "fatura",
+      statusLabel: isOpen ? "Aberta" : "Fechada",
+      statusKind: isOpen ? "aberta" : "fechada",
+      isPico: Boolean(maiorMes && mes === maiorMes.mes),
+      vsMediaPct: mediaFatura > 0 ? Math.round(((total - mediaFatura) / mediaFatura) * 100) : null,
+    });
+  }
+
+  for (const m of meses) {
+    if (m.valorOficial > 0 || m.valorCompras <= 0) continue;
+    const entry = comprasPorMes.get(m.mes);
+    if (!entry) continue;
+    for (const c of entry.porCartao.values()) {
+      const tot = Number(c.total.toFixed(2));
+      historico.push({
+        id: `tx:${m.mes}:${c.card_id}`,
+        mes: m.mes,
+        card_id: c.card_id,
+        cartao: c.cartao,
+        instituicao: c.instituicao,
+        due_date: null,
+        close_date: null,
+        total_amount: tot,
+        minimum_payment: null,
+        qtdCompras: c.qtd,
+        origem: "compras",
+        statusLabel: "Compras no cartão",
+        statusKind: "compras",
+        isPico: Boolean(maiorMes && m.mes === maiorMes.mes),
+        vsMediaPct: mediaFatura > 0 ? Math.round(((m.total - mediaFatura) / mediaFatura) * 100) : null,
+      });
+    }
+  }
+
+  historico.sort((a, b) => {
+    const ka = a.due_date || `${a.mes}-99`;
+    const kb = b.due_date || `${b.mes}-99`;
+    return kb.localeCompare(ka) || (b.total_amount - a.total_amount);
+  });
+
+  return {
+    ano: anoRef,
+    anosDisponiveis,
+    cartoes,
+    cardId: filtroCard || "todos",
+    resumo: {
+      abertasTotal: Number(abertasTotal.toFixed(2)),
+      abertasQtd: abertasRows.length,
+      proximoVencimento,
+      totalAno,
+      mesesAtivos,
+      mediaFatura,
+      maiorMes,
+      menorMes,
+      totalComprasAno: Number(totalComprasAno.toFixed(2)),
+      mesesComCompras: mesesComComprasSet.size,
+      principalCategoria: categorias[0] || null,
+    },
+    meses,
+    categorias,
+    historico,
+  };
+}
+
 function syncInfo(db) {
   const rows = db.prepare("SELECT key, value FROM meta").all();
   const meta = {};
@@ -181,5 +477,6 @@ module.exports = {
   investimentos,
   investimentosPorInstituicao,
   faturas,
+  faturasResumo,
   syncInfo,
 };
