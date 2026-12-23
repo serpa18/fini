@@ -3944,20 +3944,27 @@ async function carregarFaturas() {
       kpi1Val = fatVal > 0 ? fmt(fatVal) : "R$ 0,00";
       kpi1Cls = fatVal > 0 ? "neutro" : "positivo";
       const partes = [];
-      if (cartaoSel.due_date) partes.push(`vence ${fmtData(cartaoSel.due_date)}`);
-      else if (cartaoSel.close_date) partes.push(`fecha ${fmtData(cartaoSel.close_date)}`);
+      if (cartaoSel.due_date) partes.push(`${cartaoSel.due_estimada ? "prev. vence" : "vence"} ${fmtData(cartaoSel.due_date)}`);
+      else if (cartaoSel.close_date) partes.push(`${cartaoSel.close_estimada ? "prev. fecha" : "fecha"} ${fmtData(cartaoSel.close_date)}`);
       if (cartaoSel.minimum_payment !== null && cartaoSel.minimum_payment !== undefined) {
         partes.push(`mín. ${fmt(cartaoSel.minimum_payment)}`);
       }
       if (!partes.length) {
-        partes.push(fatVal > 0 ? "Saldo atual pela conexão" : "Sem fatura em aberto neste cartão");
+        if (fatVal > 0 && cartaoSel.qtdComprasAtual > 0) {
+          partes.push(`${cartaoSel.qtdComprasAtual} compra${cartaoSel.qtdComprasAtual === 1 ? "" : "s"} no ciclo atual`);
+        } else {
+          partes.push(fatVal > 0 ? "Compras do ciclo atual" : "Sem compras no ciclo atual");
+        }
       }
       kpi1Sub = partes.join(" • ");
     } else if (r.abertasQtd > 0) {
       const nomesAbertos = [...new Set(abertas.map((f) => f.cartao).filter(Boolean))];
       const qtdTxt = `${r.abertasQtd} ${r.abertasQtd === 1 ? "fatura atual" : "faturas atuais"}`;
       const nomesTxt = nomesAbertos.length ? ` (${nomesAbertos.join(", ")})` : "";
-      kpi1Sub = `${qtdTxt}${nomesTxt}${r.proximoVencimento ? " • vence " + fmtData(r.proximoVencimento) : ""}`;
+      const vencTxt = r.proximoVencimento
+        ? ` • ${r.proximoVencimentoEstimado ? "prev. vence" : "vence"} ${fmtData(r.proximoVencimento)}`
+        : "";
+      kpi1Sub = `${qtdTxt}${nomesTxt}${vencTxt}`;
     }
 
     // KPIs
@@ -3992,8 +3999,8 @@ async function carregarFaturas() {
           ? (cartaoSel.origemAtual === "fatura" ? "Fatura aberta" : "Fatura atual")
           : "Sem fatura aberta";
         const metaPills = [];
-        if (cartaoSel.due_date) metaPills.push(`<span class="fat-meta-pill">Vencimento: <strong>${fmtData(cartaoSel.due_date)}</strong></span>`);
-        if (cartaoSel.close_date) metaPills.push(`<span class="fat-meta-pill">Fechamento: <strong>${fmtData(cartaoSel.close_date)}</strong></span>`);
+        if (cartaoSel.due_date) metaPills.push(`<span class="fat-meta-pill">${cartaoSel.due_estimada ? "Prev. vencimento" : "Vencimento"}: <strong>${fmtData(cartaoSel.due_date)}</strong></span>`);
+        if (cartaoSel.close_date) metaPills.push(`<span class="fat-meta-pill">${cartaoSel.close_estimada ? "Prev. fechamento" : "Fechamento"}: <strong>${fmtData(cartaoSel.close_date)}</strong></span>`);
         if (cartaoSel.minimum_payment !== null && cartaoSel.minimum_payment !== undefined) {
           metaPills.push(`<span class="fat-meta-pill">Mínimo: <strong class="fat-blur">${fmt(cartaoSel.minimum_payment)}</strong></span>`);
         }
@@ -4003,14 +4010,15 @@ async function carregarFaturas() {
         if (isFinite(limTotal) && limTotal > 0) {
           const dispRaw = cartaoSel.available_credit_limit;
           const hasDisp = dispRaw !== null && dispRaw !== undefined && isFinite(Number(dispRaw));
-          const disponivel = hasDisp ? Math.max(0, Number(dispRaw)) : Math.max(0, limTotal - fatVal);
-          const usado = hasDisp ? Math.max(0, Math.min(limTotal, limTotal - disponivel)) : Math.max(0, Math.min(limTotal, fatVal));
+          const disponivel = hasDisp ? Math.max(0, Number(dispRaw)) : Math.max(0, limTotal - (Number(cartaoSel.balance) || fatVal));
+          const usado = hasDisp ? Math.max(0, Math.min(limTotal, limTotal - disponivel)) : Math.max(0, Math.min(limTotal, Number(cartaoSel.balance) || fatVal));
           const pctUso = Math.min(100, Math.round((usado / limTotal) * 100));
           const barColor = pctUso >= 85 ? "#EF4444" : (pctUso >= 60 ? "#F59E0B" : "var(--verde)");
+          const notaParc = usado > fatVal + 0.05 ? ` <span style="font-size:11px;opacity:.85">(inclui parcelas futuras/fatura recém-fechada)</span>` : "";
           limiteHtml = `
             <div class="fat-limit-box">
               <div class="fat-limit-labels fat-blur">
-                <span>Limite utilizado: <strong>${fmt(usado)}</strong> (${pctUso}%)</span>
+                <span>Limite utilizado: <strong>${fmt(usado)}</strong> (${pctUso}%)${notaParc}</span>
                 <span>Disponível: <strong>${fmt(disponivel)}</strong> • Total: <strong>${fmt(limTotal)}</strong></span>
               </div>
               <div class="fat-limit-track"><div class="fat-limit-fill" style="width:${pctUso}%;background:${barColor}"></div></div>
@@ -4079,8 +4087,10 @@ async function carregarFaturas() {
           const badgeCls = fatVal > 0 ? "aberta" : "fechada";
           const badgeTxt = fatVal > 0 ? (c.origemAtual === "fatura" ? "Aberta" : "Atual") : "Zerada";
           const subEsq = c.due_date
-            ? `Vence ${fmtData(c.due_date)}`
-            : (fatVal > 0 ? "Saldo atual" : "Sem fatura aberta");
+            ? `${c.due_estimada ? "Prev. vence" : "Vence"} ${fmtData(c.due_date)}`
+            : (fatVal > 0 && c.qtdComprasAtual > 0
+                ? `${c.qtdComprasAtual} compra${c.qtdComprasAtual === 1 ? "" : "s"}`
+                : (fatVal > 0 ? "Ciclo atual" : "Sem compras no ciclo"));
           return `<div role="button" tabindex="0" class="fat-open-chip${fatVal > 0 ? " ativa" : ""}" data-card-id="${escHtml(c.id)}" aria-label="Ver fatura de ${escHtml(c.nome || "Cartão")}">
             <div class="fat-open-chip-top">
               <span class="fat-open-chip-name">${escHtml(c.nome || c.instituicao || "Cartão")}</span>
@@ -4191,10 +4201,14 @@ async function carregarFaturas() {
             </thead>
             <tbody>
               ${hist.map((h) => {
-                const refData = h.due_date ? `${mesNome(h.mes)} <div class="sub" style="font-size:11px">Vence ${fmtData(h.due_date)}</div>` : mesNome(h.mes);
-                const subCard = h.origem === "compras"
-                  ? `${h.qtdCompras} compra${h.qtdCompras === 1 ? "" : "s"} no cartão`
-                  : (h.minimum_payment !== null ? `Mínimo: ${fmt(h.minimum_payment)}` : "");
+                const refData = h.due_date
+                  ? `${mesNome(h.mes)} <div class="sub" style="font-size:11px">${h.due_estimada ? "Prev. vence" : "Vence"} ${fmtData(h.due_date)}</div>`
+                  : mesNome(h.mes);
+                const subCard = h.origem === "ciclo_atual"
+                  ? `${h.qtdCompras} compra${h.qtdCompras === 1 ? "" : "s"} no ciclo atual`
+                  : (h.origem === "compras"
+                      ? `${h.qtdCompras} compra${h.qtdCompras === 1 ? "" : "s"} no cartão`
+                      : (h.minimum_payment !== null ? `Mínimo: ${fmt(h.minimum_payment)}` : ""));
                 const diff = h.vsMediaPct;
                 const diffHtml = diff === null
                   ? "—"
@@ -7436,9 +7450,9 @@ carregarCardsMes = async function (saldoCache = null, invCache = null) {
 
       const fatArr = Array.isArray(fats) ? fats : [];
       const fatTot = fatArr.reduce((s, f) => s + (Number(f.total_amount) || 0), 0);
-      const proxComData = fatArr.find((f) => f.due_date)?.due_date;
-      const proxVenc = proxComData
-        ? "Vence " + fmtData(proxComData)
+      const proxObj = fatArr.find((f) => f.due_date);
+      const proxVenc = proxObj?.due_date
+        ? `${proxObj.due_estimada ? "Prev. vence" : "Vence"} ${fmtData(proxObj.due_date)}`
         : (fatArr.length > 0
             ? `${fatArr.length} ${fatArr.length === 1 ? "cartão com fatura atual" : "cartões com fatura atual"}`
             : "Nenhuma fatura aberta");

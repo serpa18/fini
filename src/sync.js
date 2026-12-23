@@ -383,8 +383,8 @@ async function syncUser(db, pluggyConfig) {
     "INSERT OR REPLACE INTO accounts (id, name, type, subtype, balance, status, item_id, institution, owner, holder_type, due_date, close_date, credit_limit, available_credit_limit, minimum_payment) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
   );
   const upTx = db.prepare(
-    `INSERT OR REPLACE INTO transactions (id, account_id, date, amount, description, category, merchant, installment_number, total_installments, status, manual_category)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+    `INSERT OR REPLACE INTO transactions (id, account_id, date, amount, description, category, merchant, installment_number, total_installments, status, manual_category, bill_id)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
   );
   const upCard = db.prepare("INSERT OR REPLACE INTO credit_cards (id, name, brand, balance) VALUES (?,?,?,?)");
   const upInv = db.prepare(
@@ -470,10 +470,11 @@ async function syncUser(db, pluggyConfig) {
                 t.description || "",
                 resolved.category,
                 t.merchant?.name || null,
-                t.installmentNumber ?? null,
-                t.totalInstallments ?? null,
+                t.installmentNumber ?? t.creditCardMetadata?.installmentNumber ?? null,
+                t.totalInstallments ?? t.creditCardMetadata?.totalInstallments ?? null,
                 t.status || null,
-                resolved.manual
+                resolved.manual,
+                t.creditCardMetadata?.billId || null
               );
               txCount++;
             }

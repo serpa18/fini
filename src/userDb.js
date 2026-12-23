@@ -241,6 +241,7 @@ function initUserSchema(db) {
   if (!colsTx.includes("total_installments")) db.exec("ALTER TABLE transactions ADD COLUMN total_installments INTEGER");
   if (!colsTx.includes("status")) db.exec("ALTER TABLE transactions ADD COLUMN status TEXT");
   if (!colsTx.includes("manual_category")) db.exec("ALTER TABLE transactions ADD COLUMN manual_category INTEGER DEFAULT 0");
+  if (!colsTx.includes("bill_id")) db.exec("ALTER TABLE transactions ADD COLUMN bill_id TEXT");
 
   const colsCob = db.prepare("PRAGMA table_info(cob_clientes)").all().map((c) => c.name);
   if (!colsCob.includes("tipo_cobranca")) db.exec("ALTER TABLE cob_clientes ADD COLUMN tipo_cobranca TEXT NOT NULL DEFAULT 'contrato'");

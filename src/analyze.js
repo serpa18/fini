@@ -215,7 +215,103 @@ function carregarContasCartao(db) {
   ).all();
 }
 
-function montarFaturasAbertas(db, accCards, nameMap, filtroCard = null) {
+function projetarDataFutura(isoDate, hojeIso) {
+  if (!isoDate) return null;
+  const base = String(isoDate).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) return null;
+  if (base >= hojeIso) return { date: base, estimada: false };
+  const [y0, m0, d0] = base.split("-").map(Number);
+  let y = y0;
+  let m = m0;
+  for (let i = 0; i < 24; i++) {
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+    const maxDia = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const cand = `${y}-${String(m).padStart(2, "0")}-${String(Math.min(d0, maxDia)).padStart(2, "0")}`;
+    if (cand >= hojeIso) return { date: cand, estimada: true };
+  }
+  return null;
+}
+
+function calcularCicloAbertoCartao(db, card, hojeIso) {
+  const lastBill = db.prepare(
+    `SELECT close_date, due_date
+     FROM bills
+     WHERE card_id = ? AND (close_date IS NOT NULL OR due_date IS NOT NULL)
+       AND date(COALESCE(close_date, due_date)) <= date(?)
+     ORDER BY date(COALESCE(close_date, due_date)) DESC
+     LIMIT 1`
+  ).get(card.id, hojeIso);
+
+  const lastClose = lastBill?.close_date ? String(lastBill.close_date).slice(0, 10) : null;
+  const inicioMes = `${hojeIso.slice(0, 7)}-01`;
+  const [hy, hm, hd] = hojeIso.split("-").map(Number);
+  const d45 = new Date(Date.UTC(hy, hm - 1, hd));
+  d45.setUTCDate(d45.getUTCDate() - 45);
+  const janela45d = d45.toISOString().slice(0, 10);
+  const cortePending = lastClose || janela45d;
+
+  let rows = db.prepare(
+    `SELECT t.id, t.date, t.amount, t.description, t.merchant,
+            COALESCE(NULLIF(TRIM(t.category), ''), 'Outros') AS category,
+            t.installment_number, t.total_installments, t.status
+     FROM transactions t
+     WHERE t.account_id = ?
+       AND t.amount < 0
+       AND COALESCE(t.category, '') <> 'Transferências'
+       AND COALESCE(t.bill_id, '') = ''
+       AND UPPER(COALESCE(t.status, '')) = 'PENDING'
+       AND date(t.date) >= date(?)
+     ORDER BY date(t.date) DESC, t.id DESC`
+  ).all(card.id, cortePending);
+
+  if (rows.length === 0) {
+    const corteFallback = lastClose || inicioMes;
+    const opComp = lastClose ? ">" : ">=";
+    rows = db.prepare(
+      `SELECT t.id, t.date, t.amount, t.description, t.merchant,
+              COALESCE(NULLIF(TRIM(t.category), ''), 'Outros') AS category,
+              t.installment_number, t.total_installments, t.status
+       FROM transactions t
+       WHERE t.account_id = ?
+         AND t.amount < 0
+         AND COALESCE(t.category, '') <> 'Transferências'
+         AND COALESCE(t.bill_id, '') = ''
+         AND date(t.date) ${opComp} date(?)
+       ORDER BY date(t.date) DESC, t.id DESC`
+    ).all(card.id, corteFallback);
+  }
+
+  const total = Number(rows.reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0).toFixed(2));
+  const projClose = projetarDataFutura(card.close_date || lastBill?.close_date, hojeIso);
+  const projDue = projetarDataFutura(card.due_date || lastBill?.due_date, hojeIso);
+
+  return {
+    total,
+    qtdCompras: rows.length,
+    compras: rows.slice(0, 200).map((r) => ({
+      id: r.id,
+      date: r.date,
+      amount: Number((Number(r.amount) || 0).toFixed(2)),
+      valor: Number(Math.abs(Number(r.amount) || 0).toFixed(2)),
+      description: r.description || "",
+      merchant: r.merchant || null,
+      category: r.category || "Outros",
+      installment_number: r.installment_number ?? null,
+      total_installments: r.total_installments ?? null,
+      status: r.status || null,
+    })),
+    cicloDesde: lastClose || inicioMes,
+    cicloPorFechamento: Boolean(lastClose),
+    close_date: projClose?.date || null,
+    close_estimada: Boolean(projClose?.estimada),
+    due_date: projDue?.date || null,
+    due_estimada: Boolean(projDue?.estimada),
+  };
+}
+
+function montarFaturasAbertas(db, accCards, nameMap, filtroCard = null, ciclosMap = null, hojeIso = null) {
+  const hoje = hojeIso || new Date().toISOString().slice(0, 10);
   const sql = filtroCard
     ? `SELECT b.id, b.card_id, ac.name AS cartao, ac.institution AS instituicao,
               b.due_date, b.close_date, b.total_amount, b.minimum_payment, b.status
@@ -239,9 +335,12 @@ function montarFaturasAbertas(db, accCards, nameMap, filtroCard = null) {
     card_id: b.card_id,
     cartao: nameMap.get(b.card_id) || b.instituicao || b.cartao || "Cartão",
     due_date: b.due_date || null,
+    due_estimada: false,
     close_date: b.close_date || null,
+    close_estimada: false,
     total_amount: Number((Number(b.total_amount) || 0).toFixed(2)),
     minimum_payment: b.minimum_payment ?? null,
+    qtdCompras: null,
     status: b.status || "OPEN",
     origem: "fatura",
   }));
@@ -250,18 +349,21 @@ function montarFaturasAbertas(db, accCards, nameMap, filtroCard = null) {
   for (const c of accCards || []) {
     if (filtroCard && c.id !== filtroCard) continue;
     if (cobertos.has(c.id)) continue;
-    const bal = Number(c.balance) || 0;
-    if (bal <= 0.01) continue;
+    const ciclo = ciclosMap?.get(c.id) || calcularCicloAbertoCartao(db, c, hoje);
+    if (ciclo.total <= 0.01) continue;
     resultado.push({
       id: `open:${c.id}`,
       card_id: c.id,
       cartao: nameMap.get(c.id) || c.institution || c.name || "Cartão",
-      due_date: c.due_date || null,
-      close_date: c.close_date || null,
-      total_amount: Number(bal.toFixed(2)),
-      minimum_payment: c.minimum_payment ?? null,
+      due_date: ciclo.due_date,
+      due_estimada: ciclo.due_estimada,
+      close_date: ciclo.close_date,
+      close_estimada: ciclo.close_estimada,
+      total_amount: ciclo.total,
+      minimum_payment: null,
+      qtdCompras: ciclo.qtdCompras,
       status: "OPEN",
-      origem: "saldo_cartao",
+      origem: "ciclo_atual",
     });
   }
 
@@ -340,11 +442,17 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
   const anosDisponiveis = [...anosSet].sort((a, b) => b.localeCompare(a));
   const anoRef = ano && /^\d{4}$/.test(String(ano)) ? String(ano) : (anosDisponiveis[0] || anoAtual);
 
-  // 3) Faturas em aberto (oficiais OPEN/futuras + fallback saldo atual do cartão)
-  const todasAbertas = montarFaturasAbertas(db, accCards, cardNameMap, null);
+  // 3) Faturas em aberto (oficiais OPEN/futuras + compras do ciclo atual sem fatura fechada)
+  const ciclosPorCard = new Map();
+  for (const c of accCards) {
+    ciclosPorCard.set(c.id, calcularCicloAbertoCartao(db, c, hojeIso));
+  }
+  const todasAbertas = montarFaturasAbertas(db, accCards, cardNameMap, null, ciclosPorCard, hojeIso);
   const abertas = filtroCard ? todasAbertas.filter((f) => f.card_id === filtroCard) : todasAbertas;
   const abertasTotal = abertas.reduce((s, f) => s + (Number(f.total_amount) || 0), 0);
-  const proximoVencimento = abertas.find((f) => f.due_date)?.due_date || null;
+  const proxObj = abertas.find((f) => f.due_date) || null;
+  const proximoVencimento = proxObj?.due_date || null;
+  const proximoVencimentoEstimado = Boolean(proxObj?.due_estimada);
 
   const abertasPorCard = new Map();
   for (const f of todasAbertas) {
@@ -353,20 +461,29 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       abertasPorCard.set(f.card_id, {
         total: Number(f.total_amount) || 0,
         due_date: f.due_date || null,
+        due_estimada: Boolean(f.due_estimada),
         close_date: f.close_date || null,
+        close_estimada: Boolean(f.close_estimada),
         minimum_payment: f.minimum_payment ?? null,
         origem: f.origem || "fatura",
       });
     } else {
       prev.total += Number(f.total_amount) || 0;
-      if (!prev.due_date && f.due_date) prev.due_date = f.due_date;
-      if (!prev.close_date && f.close_date) prev.close_date = f.close_date;
+      if (!prev.due_date && f.due_date) {
+        prev.due_date = f.due_date;
+        prev.due_estimada = Boolean(f.due_estimada);
+      }
+      if (!prev.close_date && f.close_date) {
+        prev.close_date = f.close_date;
+        prev.close_estimada = Boolean(f.close_estimada);
+      }
       if (prev.minimum_payment === null && f.minimum_payment !== null) prev.minimum_payment = f.minimum_payment;
     }
   }
 
   const cartoes = [...rawCardsMap.values()].map((c) => {
     const openInfo = abertasPorCard.get(c.id);
+    const ciclo = ciclosPorCard.get(c.id);
     const faturaAtual = openInfo ? Number(openInfo.total.toFixed(2)) : 0;
     return {
       id: c.id,
@@ -374,12 +491,15 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       instituicao: c.instituicao,
       balance: Number(c.balance.toFixed(2)),
       faturaAtual,
+      qtdComprasAtual: ciclo?.qtdCompras || 0,
       origemAtual: openInfo?.origem || null,
-      due_date: openInfo?.due_date || c.due_date || null,
-      close_date: openInfo?.close_date || c.close_date || null,
+      due_date: openInfo?.due_date || ciclo?.due_date || null,
+      due_estimada: Boolean(openInfo ? openInfo.due_estimada : ciclo?.due_estimada),
+      close_date: openInfo?.close_date || ciclo?.close_date || null,
+      close_estimada: Boolean(openInfo ? openInfo.close_estimada : ciclo?.close_estimada),
       credit_limit: c.credit_limit ?? null,
       available_credit_limit: c.available_credit_limit ?? null,
-      minimum_payment: openInfo?.minimum_payment ?? c.minimum_payment ?? null,
+      minimum_payment: openInfo?.origem === "fatura" ? openInfo.minimum_payment : null,
     };
   });
 
@@ -388,50 +508,13 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
   // 3b) Compras do ciclo atual (somente quando um cartão específico estiver selecionado)
   let comprasAbertas = [];
   if (filtroCard) {
-    const lastCloseRow = db.prepare(
-      `SELECT MAX(date(close_date)) AS dt
-       FROM bills
-       WHERE card_id = ? AND close_date IS NOT NULL AND date(close_date) <= date(?)`
-    ).get(filtroCard, hojeIso);
-    const accClose = cartaoSelecionado?.close_date && String(cartaoSelecionado.close_date).slice(0, 10) <= hojeIso
-      ? String(cartaoSelecionado.close_date).slice(0, 10)
-      : null;
-    const corteFechamento = lastCloseRow?.dt || accClose || null;
-    const inicioMes = `${hojeIso.slice(0, 7)}-01`;
-    const cicloDesde = corteFechamento || inicioMes;
-    const opComp = corteFechamento ? ">" : ">=";
-
-    const comprasRows = db.prepare(
-      `SELECT t.id, t.date, t.amount, t.description, t.merchant,
-              COALESCE(NULLIF(TRIM(t.category), ''), 'Outros') AS category,
-              t.installment_number, t.total_installments, t.status
-       FROM transactions t
-       WHERE t.account_id = ?
-         AND t.amount < 0
-         AND COALESCE(t.category, '') <> 'Transferências'
-         AND (UPPER(COALESCE(t.status, '')) = 'PENDING' OR date(t.date) ${opComp} date(?))
-       ORDER BY date(t.date) DESC, t.id DESC
-       LIMIT 50`
-    ).all(filtroCard, cicloDesde);
-
-    comprasAbertas = comprasRows.map((r) => ({
-      id: r.id,
-      date: r.date,
-      amount: Number((Number(r.amount) || 0).toFixed(2)),
-      valor: Number(Math.abs(Number(r.amount) || 0).toFixed(2)),
-      description: r.description || "",
-      merchant: r.merchant || null,
-      category: r.category || "Outros",
-      installment_number: r.installment_number ?? null,
-      total_installments: r.total_installments ?? null,
-      status: r.status || null,
-    }));
-
-    if (cartaoSelecionado) {
+    const cicloSel = ciclosPorCard.get(filtroCard);
+    comprasAbertas = cicloSel ? cicloSel.compras : [];
+    if (cartaoSelecionado && cicloSel) {
       cartaoSelecionado = {
         ...cartaoSelecionado,
-        cicloDesde,
-        cicloPorFechamento: Boolean(corteFechamento),
+        cicloDesde: cicloSel.cicloDesde,
+        cicloPorFechamento: cicloSel.cicloPorFechamento,
       };
     }
   }
@@ -596,11 +679,12 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
 
   // 8) Histórico unificado (faturas atuais em aberto + oficiais abertas/fechadas + fallback compras mensais)
   const historico = [];
+  const cicloAtualCardMes = new Set();
   for (const ab of abertas) {
-    if (ab.origem !== "saldo_cartao") continue;
-    const abAno = ab.due_date ? String(ab.due_date).slice(0, 4) : anoAtual;
-    if (abAno !== anoRef) continue;
-    const abMes = ab.due_date ? String(ab.due_date).slice(0, 7) : hojeIso.slice(0, 7);
+    if (ab.origem !== "ciclo_atual") continue;
+    if (anoRef !== anoAtual) continue;
+    const abMes = hojeIso.slice(0, 7);
+    cicloAtualCardMes.add(`${ab.card_id}:${abMes}`);
     historico.push({
       id: ab.id,
       mes: abMes,
@@ -608,11 +692,13 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       cartao: ab.cartao,
       instituicao: rawCardsMap.get(ab.card_id)?.instituicao || null,
       due_date: ab.due_date || null,
+      due_estimada: Boolean(ab.due_estimada),
       close_date: ab.close_date || null,
+      close_estimada: Boolean(ab.close_estimada),
       total_amount: ab.total_amount,
-      minimum_payment: ab.minimum_payment ?? null,
-      qtdCompras: comprasPorMes.get(abMes)?.porCartao.get(ab.card_id)?.qtd || 0,
-      origem: "saldo_cartao",
+      minimum_payment: null,
+      qtdCompras: ab.qtdCompras ?? (comprasPorMes.get(abMes)?.porCartao.get(ab.card_id)?.qtd || 0),
+      origem: "ciclo_atual",
       statusLabel: "Fatura atual",
       statusKind: "aberta",
       isPico: Boolean(maiorMes && abMes === maiorMes.mes),
@@ -632,7 +718,9 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       cartao: cardNameMap.get(b.card_id) || b.instituicao || b.cartao || "Cartão",
       instituicao: b.instituicao || null,
       due_date: b.due_date || null,
+      due_estimada: false,
       close_date: b.close_date || null,
+      close_estimada: false,
       total_amount: Number(total.toFixed(2)),
       minimum_payment: b.minimum_payment ?? null,
       qtdCompras: comprasPorMes.get(mes)?.porCartao.get(b.card_id)?.qtd || 0,
@@ -649,6 +737,7 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
     const entry = comprasPorMes.get(m.mes);
     if (!entry) continue;
     for (const c of entry.porCartao.values()) {
+      if (cicloAtualCardMes.has(`${c.card_id}:${m.mes}`)) continue;
       const tot = Number(c.total.toFixed(2));
       historico.push({
         id: `tx:${m.mes}:${c.card_id}`,
@@ -657,7 +746,9 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
         cartao: cardNameMap.get(c.card_id) || c.instituicao || c.cartao || "Cartão",
         instituicao: c.instituicao,
         due_date: null,
+        due_estimada: false,
         close_date: null,
+        close_estimada: false,
         total_amount: tot,
         minimum_payment: null,
         qtdCompras: c.qtd,
@@ -691,6 +782,7 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       abertasTotal: Number(abertasTotal.toFixed(2)),
       abertasQtd: abertas.length,
       proximoVencimento,
+      proximoVencimentoEstimado,
       totalAno,
       mesesAtivos,
       mediaFatura,
