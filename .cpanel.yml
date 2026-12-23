@@ -1,0 +1,8 @@
+---
+deployment:
+  tasks:
+    - /bin/mkdir -p "$HOME/apps/fini/src" "$HOME/apps/fini/public" "$HOME/apps/fini/scripts"
+    - /bin/cp -f package.json "$HOME/apps/fini/package.json"
+    - /bin/cp -f src/*.js "$HOME/apps/fini/src/"
+    - /bin/cp -f public/* "$HOME/apps/fini/public/"
+    - /bin/cp -f scripts/* "$HOME/apps/fini/scripts/"

@@ -1134,17 +1134,19 @@
     margin: auto;
   }
   .onb-card h2 { margin: 0 0 6px; font-family: Montserrat, Inter, sans-serif; font-size: 22px; }
-  .onb-sub { font-size: 13.5px; color: #A8A8A8; margin-bottom: 20px; line-height: 1.5; }
+  .onb-sub { font-size: 13.5px; color: var(--texto2); margin-bottom: 20px; line-height: 1.5; }
   .onb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
   @media (max-width: 640px) { .onb-grid { grid-template-columns: 1fr; } .onb-card { padding: 20px; } }
   .onb-opt {
     text-align: left; padding: 18px; border-radius: 14px; cursor: pointer;
     background: #111111; border: 1px solid rgba(255,255,255,.12); color: #FFFFFF;
-    display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, background .15s;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+    white-space: normal; width: 100%; min-width: 0; box-sizing: border-box;
+    transition: border-color .15s, background .15s;
   }
   .onb-opt:hover { border-color: rgba(255,246,232,.45); background: #161616; }
   .onb-opt .t { font-weight: 700; font-size: 14.5px; }
-  .onb-opt .d { font-size: 12.5px; color: #A8A8A8; line-height: 1.45; }
+  .onb-opt .d { font-size: 12.5px; color: var(--texto2); line-height: 1.45; }
   .onb-opt .badge {
     align-self: flex-start; font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
     text-transform: uppercase; padding: 2px 8px; border-radius: 999px;
@@ -1730,6 +1732,7 @@
     border-color: var(--borda) !important;
     color: var(--texto) !important;
   }
+  html[data-theme="light"] .onb-opt:hover { background: var(--row-hover) !important; border-color: var(--borda-forte) !important; }
   html[data-theme="light"] .conn-steps summary { color: var(--texto) !important; }
   html[data-theme="light"] .auth-overlay { background: rgba(247,247,245,0.92) !important; }
   html[data-theme="light"] .modal-fundo { background: rgba(17,17,17,0.40) !important; }

@@ -218,6 +218,11 @@ O `src/server.js` carrega o `.env` relativo a `__dirname` e é compatível tanto
 3. Instale as dependências (`Run NPM Install` ou via SSH) e reinicie a aplicação.
 4. Ative o **AutoSSL** no subdomínio para HTTPS automático.
 
+**Atualização em 1 clique via Git™ Version Control (`.cpanel.yml`):**
+- Clone `https://github.com/serpa18/fini.git` em `repos/fini` (separado da pasta em produção para preservar `.env`, `data/`, `backups/` e `node_modules/`).
+- Em **Gerenciar → Pull ou Implantação**, clique em **Update from Remote** e depois em **Deploy HEAD Commit** (o arquivo [`.cpanel.yml`](./.cpanel.yml) copia apenas `package.json`, `src/*.js`, `public/*` e `scripts/*` para `$HOME/apps/fini`).
+- Ao atualizar arquivos de backend (`src/*.js`), clique em **Restart** em **Setup Node.js App**.
+
 **Backup no Google Drive via Webhook (cPanel / hospedagem compartilhada):**
 1. Crie um novo projeto em [script.google.com](https://script.google.com/) e cole o conteúdo de [`scripts/gdrive-backup-webhook.gs`](./scripts/gdrive-backup-webhook.gs).
 2. Configure a pasta de destino e o token secreto nas propriedades do script.
