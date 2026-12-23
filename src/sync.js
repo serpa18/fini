@@ -380,7 +380,7 @@ async function syncUser(db, pluggyConfig) {
 
   const rulesCtx = carregarContextoRegras(db);
   const upAcc = db.prepare(
-    "INSERT OR REPLACE INTO accounts (id, name, type, subtype, balance, status, item_id, institution, owner, holder_type) VALUES (?,?,?,?,?,?,?,?,?,?)"
+    "INSERT OR REPLACE INTO accounts (id, name, type, subtype, balance, status, item_id, institution, owner, holder_type, due_date, close_date, credit_limit, available_credit_limit, minimum_payment) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
   );
   const upTx = db.prepare(
     `INSERT OR REPLACE INTO transactions (id, account_id, date, amount, description, category, merchant, installment_number, total_installments, status, manual_category)
@@ -436,7 +436,12 @@ async function syncUser(db, pluggyConfig) {
         itemId,
         institution,
         a.owner || null,
-        a.creditData?.holderType || null
+        a.creditData?.holderType || null,
+        a.creditData?.balanceDueDate || null,
+        a.creditData?.balanceCloseDate || null,
+        a.creditData?.creditLimit ?? null,
+        a.creditData?.availableCreditLimit ?? null,
+        a.creditData?.minimumPayment ?? null
       );
 
       if (!produtos.length || produtos.includes("TRANSACTIONS")) {

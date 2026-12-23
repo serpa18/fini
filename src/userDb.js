@@ -214,6 +214,11 @@ function initUserSchema(db) {
   if (!colsAcc.includes("institution")) db.exec("ALTER TABLE accounts ADD COLUMN institution TEXT");
   if (!colsAcc.includes("owner")) db.exec("ALTER TABLE accounts ADD COLUMN owner TEXT");
   if (!colsAcc.includes("holder_type")) db.exec("ALTER TABLE accounts ADD COLUMN holder_type TEXT");
+  if (!colsAcc.includes("due_date")) db.exec("ALTER TABLE accounts ADD COLUMN due_date TEXT");
+  if (!colsAcc.includes("close_date")) db.exec("ALTER TABLE accounts ADD COLUMN close_date TEXT");
+  if (!colsAcc.includes("credit_limit")) db.exec("ALTER TABLE accounts ADD COLUMN credit_limit REAL");
+  if (!colsAcc.includes("available_credit_limit")) db.exec("ALTER TABLE accounts ADD COLUMN available_credit_limit REAL");
+  if (!colsAcc.includes("minimum_payment")) db.exec("ALTER TABLE accounts ADD COLUMN minimum_payment REAL");
 
   const colsInv = db.prepare("PRAGMA table_info(investments)").all().map((c) => c.name);
   if (!colsInv.includes("item_id")) db.exec("ALTER TABLE investments ADD COLUMN item_id TEXT");

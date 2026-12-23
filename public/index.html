@@ -1665,6 +1665,39 @@
   .fat-badge.compras { color: var(--texto2); background: var(--pill-wrap-bg); border: 1px solid var(--borda); }
   .fat-badge.pico { color: #F59E0B; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.30); margin-left: 6px; }
   .fat-note { font-size: 11.5px; color: var(--texto2); margin-top: 8px; line-height: 1.45; }
+  .fat-open-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+  .fat-open-chip { display: flex; flex-direction: column; gap: 6px; padding: 13px 14px; border-radius: 13px; background: var(--input-bg); border: 1px solid var(--borda); cursor: pointer; transition: border-color .18s ease, transform .18s ease, background .18s ease; outline: none; min-width: 0; }
+  .fat-open-chip:hover, .fat-open-chip:focus-visible { border-color: var(--borda-forte); background: var(--row-hover); transform: translateY(-1px); }
+  .fat-open-chip.ativa { border-color: rgba(56, 189, 248, 0.35); }
+  .fat-open-chip-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .fat-open-chip-name { font-size: 13.5px; font-weight: 700; color: var(--texto); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fat-open-chip-val { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: var(--texto); letter-spacing: -0.02em; }
+  .fat-open-chip-sub { font-size: 11.5px; color: var(--texto2); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fat-sel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .fat-sel-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fat-sel-title { font-size: 17px; font-weight: 700; color: var(--texto); margin: 0; }
+  .fat-sel-val { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 700; color: var(--texto); letter-spacing: -0.03em; margin-top: 6px; }
+  .fat-sel-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .fat-meta-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; font-size: 12px; color: var(--texto2); background: var(--pill-wrap-bg); border: 1px solid var(--borda); }
+  .fat-meta-pill strong { color: var(--texto); font-weight: 600; }
+  .fat-limit-box { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--borda); }
+  .fat-limit-labels { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--texto2); margin-bottom: 8px; }
+  .fat-limit-labels strong { color: var(--texto); font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+  .fat-limit-track { height: 8px; border-radius: 999px; background: var(--pill-wrap-bg); overflow: hidden; }
+  .fat-limit-fill { height: 100%; border-radius: 999px; transition: width .35s ease; }
+  .fat-cycle-wrap { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--borda); }
+  .fat-cycle-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .fat-cycle-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--texto); }
+  .fat-cycle-list { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; padding-right: 2px; }
+  .fat-cycle-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 11px; background: var(--input-bg); border: 1px solid var(--borda); min-width: 0; }
+  .fat-cycle-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+  .fat-cycle-info { min-width: 0; flex: 1; }
+  .fat-cycle-title { font-size: 13px; font-weight: 600; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fat-cycle-sub { font-size: 11px; color: var(--texto2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fat-cycle-val { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--texto); white-space: nowrap; flex-shrink: 0; }
+  html[data-theme="light"] .fat-badge.aberta { color: #0369A1 !important; background: rgba(2, 132, 199, 0.12) !important; border-color: rgba(2, 132, 199, 0.30) !important; }
+  html[data-theme="light"] .fat-badge.fechada { color: #059669 !important; background: rgba(5, 150, 105, 0.12) !important; border-color: rgba(5, 150, 105, 0.30) !important; }
+  html[data-theme="light"] .fat-badge.pico { color: #B45309 !important; background: rgba(245, 158, 11, 0.14) !important; border-color: rgba(245, 158, 11, 0.32) !important; }
   body.modo-privado .fat-blur { filter: blur(8px); user-select: none; }
   @media (max-width: 1080px) {
     .fat-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1674,6 +1707,9 @@
     .fat-kpis { grid-template-columns: 1fr; }
     .fat-chart-box { height: 225px; }
     .fat-toolbar .filtro-mes { flex: 1 1 140px; min-width: 0; }
+    .fat-open-strip { grid-template-columns: 1fr; }
+    .fat-sel-val { font-size: 22px; }
+    .fat-cycle-item { padding: 8px 10px; }
   }
   html[data-theme="light"] #cfgPaneCripto .conn-field input,
   html[data-theme="light"] .modal input,
@@ -2279,6 +2315,8 @@
       </div>
 
       <div class="fat-kpis" id="faturasKpis"></div>
+
+      <div id="fatCardAtualBox" style="margin-bottom:16px"></div>
 
       <div class="fat-grid">
         <div class="painel" style="margin-bottom:0">
@@ -3859,6 +3897,7 @@ function renderGraficoFaturasMes() {
 
 async function carregarFaturas() {
   const kpisEl = document.getElementById("faturasKpis");
+  const cardAtualEl = document.getElementById("fatCardAtualBox");
   const catEl = document.getElementById("fatCategoriasLista");
   const histEl = document.getElementById("fatHistoricoArea");
   try {
@@ -3886,13 +3925,44 @@ async function carregarFaturas() {
     const r = data.resumo || {};
     const maior = r.maiorMes;
     const prinCat = r.principalCategoria;
+    const cartoesLista = Array.isArray(data.cartoes) ? data.cartoes : [];
+    const abertas = Array.isArray(data.abertas) ? data.abertas : [];
+    const cartaoSel = data.cartaoSelecionado || null;
+    const comprasAbertas = Array.isArray(data.comprasAbertas) ? data.comprasAbertas : [];
+
+    // KPI 1: consolidado ou focado no cartão selecionado
+    let kpi1Label = "Faturas em aberto";
+    let kpi1Val = r.abertasTotal > 0 ? fmt(r.abertasTotal) : "R$ 0,00";
+    let kpi1Cls = r.abertasTotal > 0 ? "neutro" : "positivo";
+    let kpi1Sub = "Nenhuma fatura aberta no momento";
+    if (cartaoSel) {
+      const fatVal = Number(cartaoSel.faturaAtual) || 0;
+      kpi1Label = `Fatura atual · ${escHtml(cartaoSel.nome || "Cartão")}`;
+      kpi1Val = fatVal > 0 ? fmt(fatVal) : "R$ 0,00";
+      kpi1Cls = fatVal > 0 ? "neutro" : "positivo";
+      const partes = [];
+      if (cartaoSel.due_date) partes.push(`vence ${fmtData(cartaoSel.due_date)}`);
+      else if (cartaoSel.close_date) partes.push(`fecha ${fmtData(cartaoSel.close_date)}`);
+      if (cartaoSel.minimum_payment !== null && cartaoSel.minimum_payment !== undefined) {
+        partes.push(`mín. ${fmt(cartaoSel.minimum_payment)}`);
+      }
+      if (!partes.length) {
+        partes.push(fatVal > 0 ? "Saldo atual pela conexão" : "Sem fatura em aberto neste cartão");
+      }
+      kpi1Sub = partes.join(" • ");
+    } else if (r.abertasQtd > 0) {
+      const nomesAbertos = [...new Set(abertas.map((f) => f.cartao).filter(Boolean))];
+      const qtdTxt = `${r.abertasQtd} ${r.abertasQtd === 1 ? "fatura atual" : "faturas atuais"}`;
+      const nomesTxt = nomesAbertos.length ? ` (${nomesAbertos.join(", ")})` : "";
+      kpi1Sub = `${qtdTxt}${nomesTxt}${r.proximoVencimento ? " • vence " + fmtData(r.proximoVencimento) : ""}`;
+    }
 
     // KPIs
     kpisEl.innerHTML = `
       <div class="card">
-        <div class="label">Faturas em aberto</div>
-        <div class="value ${r.abertasTotal > 0 ? "neutro" : "positivo"} fat-blur">${r.abertasTotal > 0 ? fmtCompact(r.abertasTotal) : "R$ 0,00"}</div>
-        <div class="sub">${r.abertasQtd > 0 ? `${r.abertasQtd} aberta(s)${r.proximoVencimento ? " • vence " + fmtData(r.proximoVencimento) : ""}` : "Nenhuma fatura aberta no momento"}</div>
+        <div class="label">${kpi1Label}</div>
+        <div class="value ${kpi1Cls} fat-blur">${kpi1Val}</div>
+        <div class="sub fat-blur">${kpi1Sub}</div>
       </div>
       <div class="card">
         <div class="label">Média mensal (${escHtml(data.ano)})</div>
@@ -3909,6 +3979,146 @@ async function carregarFaturas() {
         <div class="value neutro fat-blur">${prinCat ? fmtCompact(prinCat.mediaMensal) : "—"}</div>
         <div class="sub">${prinCat ? `${escHtml(prinCat.categoria)}/mês (${prinCat.pctTotal}% do cartão)` : "Sem compras no cartão"}</div>
       </div>`;
+
+    // Painel de faturas atuais por cartão (chips clicáveis) ou detalhe do cartão selecionado
+    if (cardAtualEl) {
+      if (cartaoSel) {
+        const fatVal = Number(cartaoSel.faturaAtual) || 0;
+        const badgeCls = fatVal > 0 ? "aberta" : "fechada";
+        const badgeTxt = fatVal > 0
+          ? (cartaoSel.origemAtual === "fatura" ? "Fatura aberta" : "Fatura atual")
+          : "Sem fatura aberta";
+        const metaPills = [];
+        if (cartaoSel.due_date) metaPills.push(`<span class="fat-meta-pill">Vencimento: <strong>${fmtData(cartaoSel.due_date)}</strong></span>`);
+        if (cartaoSel.close_date) metaPills.push(`<span class="fat-meta-pill">Fechamento: <strong>${fmtData(cartaoSel.close_date)}</strong></span>`);
+        if (cartaoSel.minimum_payment !== null && cartaoSel.minimum_payment !== undefined) {
+          metaPills.push(`<span class="fat-meta-pill">Mínimo: <strong class="fat-blur">${fmt(cartaoSel.minimum_payment)}</strong></span>`);
+        }
+
+        const limTotal = Number(cartaoSel.credit_limit);
+        let limiteHtml = "";
+        if (isFinite(limTotal) && limTotal > 0) {
+          const dispRaw = cartaoSel.available_credit_limit;
+          const hasDisp = dispRaw !== null && dispRaw !== undefined && isFinite(Number(dispRaw));
+          const disponivel = hasDisp ? Math.max(0, Number(dispRaw)) : Math.max(0, limTotal - fatVal);
+          const usado = hasDisp ? Math.max(0, Math.min(limTotal, limTotal - disponivel)) : Math.max(0, Math.min(limTotal, fatVal));
+          const pctUso = Math.min(100, Math.round((usado / limTotal) * 100));
+          const barColor = pctUso >= 85 ? "#EF4444" : (pctUso >= 60 ? "#F59E0B" : "var(--verde)");
+          limiteHtml = `
+            <div class="fat-limit-box">
+              <div class="fat-limit-labels fat-blur">
+                <span>Limite utilizado: <strong>${fmt(usado)}</strong> (${pctUso}%)</span>
+                <span>Disponível: <strong>${fmt(disponivel)}</strong> • Total: <strong>${fmt(limTotal)}</strong></span>
+              </div>
+              <div class="fat-limit-track"><div class="fat-limit-fill" style="width:${pctUso}%;background:${barColor}"></div></div>
+            </div>`;
+        }
+
+        const somaCiclo = comprasAbertas.reduce((s, item) => s + (Number(item.valor) || 0), 0);
+        const cicloSub = cartaoSel.cicloDesde
+          ? (cartaoSel.cicloPorFechamento ? `Compras após ${fmtData(cartaoSel.cicloDesde)}` : `Compras desde ${fmtData(cartaoSel.cicloDesde)}`)
+          : "Compras recentes do ciclo";
+        const comprasHtml = comprasAbertas.length
+          ? `<div class="fat-cycle-list">
+              ${comprasAbertas.map((item) => {
+                const titulo = item.merchant || item.description || "Compra no cartão";
+                const det = [fmtData(item.date)];
+                if (item.total_installments && item.total_installments > 1) {
+                  det.push(`Parcela ${item.installment_number || 1}/${item.total_installments}`);
+                }
+                if (String(item.status || "").toUpperCase() === "PENDING") det.push("Pendente");
+                return `<div class="fat-cycle-item">
+                  <div class="fat-cycle-left">
+                    <span class="icone-cat" style="width:28px;height:28px;font-size:13px;flex-shrink:0">${iconeCat(item.category)}</span>
+                    <div class="fat-cycle-info">
+                      <div class="fat-cycle-title" title="${escHtml(titulo)}">${escHtml(titulo)}</div>
+                      <div class="fat-cycle-sub">${escHtml(item.category || "Outros")} • ${det.join(" • ")}</div>
+                    </div>
+                  </div>
+                  <div class="fat-cycle-val fat-blur">${fmt(item.valor)}</div>
+                </div>`;
+              }).join("")}
+            </div>`
+          : `<div class="vazio" style="padding:14px 8px">Nenhuma compra localizada neste ciclo atual ainda.</div>`;
+
+        cardAtualEl.innerHTML = `
+          <div class="painel" style="margin-bottom:0">
+            <div class="fat-sel-head">
+              <div>
+                <div class="fat-sel-title-row">
+                  <h2 class="fat-sel-title">${escHtml(cartaoSel.nome || "Cartão")}</h2>
+                  <span class="fat-badge ${badgeCls}">${badgeTxt}</span>
+                </div>
+                <div class="fat-sel-val fat-blur">${fatVal > 0 ? fmt(fatVal) : "R$ 0,00"}</div>
+                ${metaPills.length ? `<div class="fat-sel-meta">${metaPills.join("")}</div>` : ""}
+              </div>
+              <button type="button" class="btn-sec btn-mini" id="btnFatVerTodos">Ver todos os cartões</button>
+            </div>
+            ${limiteHtml}
+            <div class="fat-cycle-wrap">
+              <div class="fat-cycle-head">
+                <h3>Compras do ciclo atual${comprasAbertas.length ? ` (${comprasAbertas.length})` : ""}</h3>
+                <div class="sub fat-blur" style="margin:0">${escHtml(cicloSub)}${comprasAbertas.length ? ` • ${fmt(somaCiclo)}` : ""}</div>
+              </div>
+              ${comprasHtml}
+            </div>
+          </div>`;
+
+        document.getElementById("btnFatVerTodos")?.addEventListener("click", () => {
+          fatCartaoSel = "todos";
+          const sel = document.getElementById("fatCartao");
+          if (sel) sel.value = "todos";
+          carregarFaturas();
+        });
+      } else if (cartoesLista.length > 0) {
+        const chipsHtml = cartoesLista.map((c) => {
+          const fatVal = Number(c.faturaAtual) || 0;
+          const badgeCls = fatVal > 0 ? "aberta" : "fechada";
+          const badgeTxt = fatVal > 0 ? (c.origemAtual === "fatura" ? "Aberta" : "Atual") : "Zerada";
+          const subEsq = c.due_date
+            ? `Vence ${fmtData(c.due_date)}`
+            : (fatVal > 0 ? "Saldo atual" : "Sem fatura aberta");
+          return `<div role="button" tabindex="0" class="fat-open-chip${fatVal > 0 ? " ativa" : ""}" data-card-id="${escHtml(c.id)}" aria-label="Ver fatura de ${escHtml(c.nome || "Cartão")}">
+            <div class="fat-open-chip-top">
+              <span class="fat-open-chip-name">${escHtml(c.nome || c.instituicao || "Cartão")}</span>
+              <span class="fat-badge ${badgeCls}">${badgeTxt}</span>
+            </div>
+            <div class="fat-open-chip-val fat-blur">${fatVal > 0 ? fmt(fatVal) : "R$ 0,00"}</div>
+            <div class="fat-open-chip-sub">
+              <span>${escHtml(subEsq)}</span>
+              <span>Ver detalhes →</span>
+            </div>
+          </div>`;
+        }).join("");
+
+        cardAtualEl.innerHTML = `
+          <div class="painel" style="margin-bottom:0">
+            <div class="painel-topo"><h2>Faturas em aberto por cartão</h2></div>
+            <div class="desc" style="margin-bottom:0">Clique em um banco para ver a fatura atual, limite utilizado (quando disponível) e compras do ciclo</div>
+            <div class="fat-open-strip">${chipsHtml}</div>
+          </div>`;
+
+        cardAtualEl.querySelectorAll(".fat-open-chip").forEach((chip) => {
+          const ativar = () => {
+            const cid = chip.getAttribute("data-card-id");
+            if (!cid) return;
+            fatCartaoSel = cid;
+            const sel = document.getElementById("fatCartao");
+            if (sel) sel.value = cid;
+            carregarFaturas();
+          };
+          chip.addEventListener("click", ativar);
+          chip.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              ativar();
+            }
+          });
+        });
+      } else {
+        cardAtualEl.innerHTML = "";
+      }
+    }
 
     // Gráfico mensal
     const descEl = document.getElementById("fatChartDesc");
@@ -4000,6 +4210,7 @@ async function carregarFaturas() {
     }
   } catch (err) {
     kpisEl.innerHTML = blocoErro("Não foi possível carregar as faturas.");
+    if (cardAtualEl) cardAtualEl.innerHTML = "";
     catEl.innerHTML = "";
     histEl.innerHTML = "";
   }
@@ -7221,12 +7432,17 @@ carregarCardsMes = async function (saldoCache = null, invCache = null) {
         : `<div class="bento-clickable" onclick="navegarParaAba('cobrancas')"><div class="sub">Sem cobranças neste mês · clique para gerenciar</div></div>`;
 
       const fatArr = Array.isArray(fats) ? fats : [];
-      const fatTot = fatArr.reduce((s, f) => s + (f.total_amount || 0), 0);
-      const proxVenc = fatArr[0]?.due_date ? "Vence " + fmtData(fatArr[0].due_date) : "Nenhuma fatura aberta";
+      const fatTot = fatArr.reduce((s, f) => s + (Number(f.total_amount) || 0), 0);
+      const proxComData = fatArr.find((f) => f.due_date)?.due_date;
+      const proxVenc = proxComData
+        ? "Vence " + fmtData(proxComData)
+        : (fatArr.length > 0
+            ? `${fatArr.length} ${fatArr.length === 1 ? "cartão com fatura atual" : "cartões com fatura atual"}`
+            : "Nenhuma fatura aberta");
       const fatHtml = `
         <div class="bento-clickable" onclick="navegarParaAba('faturas')" style="margin-top:10px;padding-top:12px;border-top:1px solid var(--borda)">
           <div style="display:flex;justify-content:space-between;align-items:baseline">
-            <span style="font-size:12.5px;color:var(--texto2)">Fatura aberta</span>
+            <span style="font-size:12.5px;color:var(--texto2)">Faturas em aberto</span>
             <strong class="bento-priv-blur" style="font-family:'JetBrains Mono',monospace;font-size:14.5px">${fatTot ? fmt(fatTot) : "R$ 0,00"}</strong>
           </div>
           <div class="sub" style="margin-top:2px">${proxVenc}</div>

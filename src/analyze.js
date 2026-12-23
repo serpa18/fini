@@ -204,30 +204,80 @@ function formatarNomesCartoes(cards) {
   return nameMap;
 }
 
-function faturas(db) {
-  const accCards = db.prepare(
-    `SELECT id, name, institution, balance, owner, holder_type
+function carregarContasCartao(db) {
+  return db.prepare(
+    `SELECT id, name, institution, balance, owner, holder_type,
+            due_date, close_date, credit_limit, available_credit_limit, minimum_payment
      FROM accounts
      WHERE UPPER(COALESCE(type, '')) LIKE '%CREDIT%'
-        OR UPPER(COALESCE(subtype, '')) = 'CREDIT_CARD'`
+        OR UPPER(COALESCE(subtype, '')) = 'CREDIT_CARD'
+     ORDER BY COALESCE(institution, name), name`
   ).all();
-  const nameMap = formatarNomesCartoes(accCards);
-  const rows = db.prepare(
-    `SELECT b.id, b.card_id, ac.name AS cartao, ac.institution AS instituicao, b.due_date, b.total_amount, b.minimum_payment, b.status
-     FROM bills b
-     LEFT JOIN accounts ac ON ac.id = b.card_id
-     WHERE b.due_date IS NULL OR date(b.due_date) >= date('now')
-     ORDER BY b.due_date ASC`
-  ).all();
-  return rows.map((b) => ({
+}
+
+function montarFaturasAbertas(db, accCards, nameMap, filtroCard = null) {
+  const sql = filtroCard
+    ? `SELECT b.id, b.card_id, ac.name AS cartao, ac.institution AS instituicao,
+              b.due_date, b.close_date, b.total_amount, b.minimum_payment, b.status
+       FROM bills b LEFT JOIN accounts ac ON ac.id = b.card_id
+       WHERE b.card_id = ?
+         AND (UPPER(COALESCE(b.status, '')) = 'OPEN'
+              OR (b.due_date IS NOT NULL AND date(b.due_date) >= date('now')))
+         AND COALESCE(b.total_amount, 0) > 0
+       ORDER BY b.due_date IS NULL, b.due_date ASC`
+    : `SELECT b.id, b.card_id, ac.name AS cartao, ac.institution AS instituicao,
+              b.due_date, b.close_date, b.total_amount, b.minimum_payment, b.status
+       FROM bills b LEFT JOIN accounts ac ON ac.id = b.card_id
+       WHERE (UPPER(COALESCE(b.status, '')) = 'OPEN'
+              OR (b.due_date IS NOT NULL AND date(b.due_date) >= date('now')))
+         AND COALESCE(b.total_amount, 0) > 0
+       ORDER BY b.due_date IS NULL, b.due_date ASC`;
+  const rows = filtroCard ? db.prepare(sql).all(filtroCard) : db.prepare(sql).all();
+
+  const resultado = rows.map((b) => ({
     id: b.id,
     card_id: b.card_id,
     cartao: nameMap.get(b.card_id) || b.instituicao || b.cartao || "Cartão",
-    due_date: b.due_date,
-    total_amount: b.total_amount,
-    minimum_payment: b.minimum_payment,
-    status: b.status,
+    due_date: b.due_date || null,
+    close_date: b.close_date || null,
+    total_amount: Number((Number(b.total_amount) || 0).toFixed(2)),
+    minimum_payment: b.minimum_payment ?? null,
+    status: b.status || "OPEN",
+    origem: "fatura",
   }));
+
+  const cobertos = new Set(resultado.map((f) => f.card_id));
+  for (const c of accCards || []) {
+    if (filtroCard && c.id !== filtroCard) continue;
+    if (cobertos.has(c.id)) continue;
+    const bal = Number(c.balance) || 0;
+    if (bal <= 0.01) continue;
+    resultado.push({
+      id: `open:${c.id}`,
+      card_id: c.id,
+      cartao: nameMap.get(c.id) || c.institution || c.name || "Cartão",
+      due_date: c.due_date || null,
+      close_date: c.close_date || null,
+      total_amount: Number(bal.toFixed(2)),
+      minimum_payment: c.minimum_payment ?? null,
+      status: "OPEN",
+      origem: "saldo_cartao",
+    });
+  }
+
+  resultado.sort((a, b) => {
+    const da = a.due_date || "9999-12-31";
+    const dbDate = b.due_date || "9999-12-31";
+    return da.localeCompare(dbDate) || (b.total_amount - a.total_amount);
+  });
+
+  return resultado;
+}
+
+function faturas(db) {
+  const accCards = carregarContasCartao(db);
+  const nameMap = formatarNomesCartoes(accCards);
+  return montarFaturasAbertas(db, accCards, nameMap, null);
 }
 
 function faturasResumo(db, { ano = null, cardId = null } = {}) {
@@ -236,13 +286,7 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
   const hojeIso = new Date().toISOString().slice(0, 10);
 
   // 1) Cartões de crédito conhecidos (accounts + eventuais órfãos em bills)
-  const accCards = db.prepare(
-    `SELECT id, name, institution, balance, owner, holder_type
-     FROM accounts
-     WHERE UPPER(COALESCE(type, '')) LIKE '%CREDIT%'
-        OR UPPER(COALESCE(subtype, '')) = 'CREDIT_CARD'
-     ORDER BY COALESCE(institution, name), name`
-  ).all();
+  const accCards = carregarContasCartao(db);
   const rawCardsMap = new Map();
   for (const c of accCards) {
     rawCardsMap.set(c.id, {
@@ -252,22 +296,32 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       balance: Number(c.balance) || 0,
       owner: c.owner || null,
       holder_type: c.holder_type || null,
+      due_date: c.due_date || null,
+      close_date: c.close_date || null,
+      credit_limit: c.credit_limit ?? null,
+      available_credit_limit: c.available_credit_limit ?? null,
+      minimum_payment: c.minimum_payment ?? null,
     });
   }
   const billCardIds = db.prepare("SELECT DISTINCT card_id FROM bills WHERE card_id IS NOT NULL").all();
   for (const r of billCardIds) {
     if (!rawCardsMap.has(r.card_id)) {
-      rawCardsMap.set(r.card_id, { id: r.card_id, nome: "Cartão", instituicao: null, balance: 0, owner: null, holder_type: null });
+      rawCardsMap.set(r.card_id, {
+        id: r.card_id,
+        nome: "Cartão",
+        instituicao: null,
+        balance: 0,
+        owner: null,
+        holder_type: null,
+        due_date: null,
+        close_date: null,
+        credit_limit: null,
+        available_credit_limit: null,
+        minimum_payment: null,
+      });
     }
   }
   const cardNameMap = formatarNomesCartoes([...rawCardsMap.values()]);
-  const cartoes = [...rawCardsMap.values()].map((c) => ({
-    id: c.id,
-    nome: cardNameMap.get(c.id) || c.instituicao || c.nome || "Cartão",
-    instituicao: c.instituicao,
-    balance: c.balance,
-  }));
-  const cardIds = cartoes.map((c) => c.id);
 
   // 2) Anos disponíveis (bills + compras no cartão)
   const anosSet = new Set([anoAtual]);
@@ -275,6 +329,7 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
     "SELECT DISTINCT strftime('%Y', COALESCE(due_date, close_date)) AS y FROM bills WHERE COALESCE(due_date, close_date) IS NOT NULL"
   ).all();
   for (const r of billYears) { if (r.y && /^\d{4}$/.test(r.y)) anosSet.add(r.y); }
+  const cardIds = [...rawCardsMap.keys()];
   if (cardIds.length) {
     const ph = cardIds.map(() => "?").join(",");
     const txYears = db.prepare(
@@ -285,19 +340,101 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
   const anosDisponiveis = [...anosSet].sort((a, b) => b.localeCompare(a));
   const anoRef = ano && /^\d{4}$/.test(String(ano)) ? String(ano) : (anosDisponiveis[0] || anoAtual);
 
-  // 3) Faturas em aberto (todas as datas)
-  const abertasSql = filtroCard
-    ? `SELECT b.id, b.card_id, ac.name AS cartao, b.due_date, b.total_amount, b.minimum_payment, b.status
-       FROM bills b LEFT JOIN accounts ac ON ac.id = b.card_id
-       WHERE b.card_id = ? AND (b.due_date IS NULL OR date(b.due_date) >= date('now'))
-       ORDER BY b.due_date ASC`
-    : `SELECT b.id, b.card_id, ac.name AS cartao, b.due_date, b.total_amount, b.minimum_payment, b.status
-       FROM bills b LEFT JOIN accounts ac ON ac.id = b.card_id
-       WHERE b.due_date IS NULL OR date(b.due_date) >= date('now')
-       ORDER BY b.due_date ASC`;
-  const abertasRows = filtroCard ? db.prepare(abertasSql).all(filtroCard) : db.prepare(abertasSql).all();
-  const abertasTotal = abertasRows.reduce((s, f) => s + (Number(f.total_amount) || 0), 0);
-  const proximoVencimento = abertasRows.find((f) => f.due_date)?.due_date || null;
+  // 3) Faturas em aberto (oficiais OPEN/futuras + fallback saldo atual do cartão)
+  const todasAbertas = montarFaturasAbertas(db, accCards, cardNameMap, null);
+  const abertas = filtroCard ? todasAbertas.filter((f) => f.card_id === filtroCard) : todasAbertas;
+  const abertasTotal = abertas.reduce((s, f) => s + (Number(f.total_amount) || 0), 0);
+  const proximoVencimento = abertas.find((f) => f.due_date)?.due_date || null;
+
+  const abertasPorCard = new Map();
+  for (const f of todasAbertas) {
+    const prev = abertasPorCard.get(f.card_id);
+    if (!prev) {
+      abertasPorCard.set(f.card_id, {
+        total: Number(f.total_amount) || 0,
+        due_date: f.due_date || null,
+        close_date: f.close_date || null,
+        minimum_payment: f.minimum_payment ?? null,
+        origem: f.origem || "fatura",
+      });
+    } else {
+      prev.total += Number(f.total_amount) || 0;
+      if (!prev.due_date && f.due_date) prev.due_date = f.due_date;
+      if (!prev.close_date && f.close_date) prev.close_date = f.close_date;
+      if (prev.minimum_payment === null && f.minimum_payment !== null) prev.minimum_payment = f.minimum_payment;
+    }
+  }
+
+  const cartoes = [...rawCardsMap.values()].map((c) => {
+    const openInfo = abertasPorCard.get(c.id);
+    const faturaAtual = openInfo ? Number(openInfo.total.toFixed(2)) : 0;
+    return {
+      id: c.id,
+      nome: cardNameMap.get(c.id) || c.instituicao || c.nome || "Cartão",
+      instituicao: c.instituicao,
+      balance: Number(c.balance.toFixed(2)),
+      faturaAtual,
+      origemAtual: openInfo?.origem || null,
+      due_date: openInfo?.due_date || c.due_date || null,
+      close_date: openInfo?.close_date || c.close_date || null,
+      credit_limit: c.credit_limit ?? null,
+      available_credit_limit: c.available_credit_limit ?? null,
+      minimum_payment: openInfo?.minimum_payment ?? c.minimum_payment ?? null,
+    };
+  });
+
+  let cartaoSelecionado = filtroCard ? (cartoes.find((c) => c.id === filtroCard) || null) : null;
+
+  // 3b) Compras do ciclo atual (somente quando um cartão específico estiver selecionado)
+  let comprasAbertas = [];
+  if (filtroCard) {
+    const lastCloseRow = db.prepare(
+      `SELECT MAX(date(close_date)) AS dt
+       FROM bills
+       WHERE card_id = ? AND close_date IS NOT NULL AND date(close_date) <= date(?)`
+    ).get(filtroCard, hojeIso);
+    const accClose = cartaoSelecionado?.close_date && String(cartaoSelecionado.close_date).slice(0, 10) <= hojeIso
+      ? String(cartaoSelecionado.close_date).slice(0, 10)
+      : null;
+    const corteFechamento = lastCloseRow?.dt || accClose || null;
+    const inicioMes = `${hojeIso.slice(0, 7)}-01`;
+    const cicloDesde = corteFechamento || inicioMes;
+    const opComp = corteFechamento ? ">" : ">=";
+
+    const comprasRows = db.prepare(
+      `SELECT t.id, t.date, t.amount, t.description, t.merchant,
+              COALESCE(NULLIF(TRIM(t.category), ''), 'Outros') AS category,
+              t.installment_number, t.total_installments, t.status
+       FROM transactions t
+       WHERE t.account_id = ?
+         AND t.amount < 0
+         AND COALESCE(t.category, '') <> 'Transferências'
+         AND (UPPER(COALESCE(t.status, '')) = 'PENDING' OR date(t.date) ${opComp} date(?))
+       ORDER BY date(t.date) DESC, t.id DESC
+       LIMIT 50`
+    ).all(filtroCard, cicloDesde);
+
+    comprasAbertas = comprasRows.map((r) => ({
+      id: r.id,
+      date: r.date,
+      amount: Number((Number(r.amount) || 0).toFixed(2)),
+      valor: Number(Math.abs(Number(r.amount) || 0).toFixed(2)),
+      description: r.description || "",
+      merchant: r.merchant || null,
+      category: r.category || "Outros",
+      installment_number: r.installment_number ?? null,
+      total_installments: r.total_installments ?? null,
+      status: r.status || null,
+    }));
+
+    if (cartaoSelecionado) {
+      cartaoSelecionado = {
+        ...cartaoSelecionado,
+        cicloDesde,
+        cicloPorFechamento: Boolean(corteFechamento),
+      };
+    }
+  }
 
   // 4) Faturas oficiais do ano (abertas + fechadas/passadas)
   const billsAnoSql = filtroCard
@@ -457,8 +594,32 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
     };
   }).sort((a, b) => b.totalAno - a.totalAno);
 
-  // 8) Histórico unificado (faturas oficiais abertas/fechadas + fallback compras mensais)
+  // 8) Histórico unificado (faturas atuais em aberto + oficiais abertas/fechadas + fallback compras mensais)
   const historico = [];
+  for (const ab of abertas) {
+    if (ab.origem !== "saldo_cartao") continue;
+    const abAno = ab.due_date ? String(ab.due_date).slice(0, 4) : anoAtual;
+    if (abAno !== anoRef) continue;
+    const abMes = ab.due_date ? String(ab.due_date).slice(0, 7) : hojeIso.slice(0, 7);
+    historico.push({
+      id: ab.id,
+      mes: abMes,
+      card_id: ab.card_id,
+      cartao: ab.cartao,
+      instituicao: rawCardsMap.get(ab.card_id)?.instituicao || null,
+      due_date: ab.due_date || null,
+      close_date: ab.close_date || null,
+      total_amount: ab.total_amount,
+      minimum_payment: ab.minimum_payment ?? null,
+      qtdCompras: comprasPorMes.get(abMes)?.porCartao.get(ab.card_id)?.qtd || 0,
+      origem: "saldo_cartao",
+      statusLabel: "Fatura atual",
+      statusKind: "aberta",
+      isPico: Boolean(maiorMes && abMes === maiorMes.mes),
+      vsMediaPct: mediaFatura > 0 ? Math.round(((ab.total_amount - mediaFatura) / mediaFatura) * 100) : null,
+    });
+  }
+
   for (const b of billsAno) {
     const dt = String(b.due_date || b.close_date || "");
     const mes = dt.slice(0, 7);
@@ -510,6 +671,9 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
   }
 
   historico.sort((a, b) => {
+    const oa = a.statusKind === "aberta" ? 0 : 1;
+    const ob = b.statusKind === "aberta" ? 0 : 1;
+    if (oa !== ob) return oa - ob;
     const ka = a.due_date || `${a.mes}-99`;
     const kb = b.due_date || `${b.mes}-99`;
     return kb.localeCompare(ka) || (b.total_amount - a.total_amount);
@@ -520,9 +684,12 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
     anosDisponiveis,
     cartoes,
     cardId: filtroCard || "todos",
+    cartaoSelecionado,
+    abertas,
+    comprasAbertas,
     resumo: {
       abertasTotal: Number(abertasTotal.toFixed(2)),
-      abertasQtd: abertasRows.length,
+      abertasQtd: abertas.length,
       proximoVencimento,
       totalAno,
       mesesAtivos,
