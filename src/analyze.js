@@ -233,15 +233,147 @@ function projetarDataFutura(isoDate, hojeIso) {
   return null;
 }
 
+function extrairParcela(tx) {
+  const nRaw = tx?.installment_number;
+  const tRaw = tx?.total_installments;
+  const n = nRaw !== null && nRaw !== undefined ? Number(nRaw) : NaN;
+  const tot = tRaw !== null && tRaw !== undefined ? Number(tRaw) : NaN;
+  if (Number.isInteger(n) && Number.isInteger(tot) && tot >= 2 && tot <= 60 && n >= 1 && n <= tot) {
+    return { numero: n, total: tot };
+  }
+
+  const desc = String(tx?.description || "");
+  if (!desc) return null;
+
+  const mParc = desc.match(/\bparc(?:ela)?\.?\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})(?!\s*\/\s*\d{2,4})\b/i);
+  if (mParc) {
+    const pn = Number(mParc[1]);
+    const pt = Number(mParc[2]);
+    if (pt >= 2 && pt <= 48 && pn >= 1 && pn <= pt) {
+      return { numero: pn, total: pt };
+    }
+  }
+
+  const mTrail = desc.match(/(?:\(|\s)(\d{1,2})\s*\/\s*(\d{1,2})\)?\s*$/);
+  if (mTrail) {
+    const pn = Number(mTrail[1]);
+    const pt = Number(mTrail[2]);
+    if (pt >= 2 && pt <= 48 && pn >= 1 && pn <= pt) {
+      const dt = String(tx?.date || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
+        const mm = Number(dt.slice(5, 7));
+        const dd = Number(dt.slice(8, 10));
+        if (pn === dd && pt === mm) return null;
+      }
+      return { numero: pn, total: pt };
+    }
+  }
+
+  return null;
+}
+
+function normalizarChaveParcela(tx) {
+  const base = String(tx?.merchant || tx?.description || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\bparc(?:ela)?\.?\s*\d{1,2}\s*(?:\/|de)\s*\d{1,2}\b/g, " ")
+    .replace(/\b\d{1,2}\s*\/\s*\d{1,2}\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return base.slice(0, 28);
+}
+
+function somarMesesIso(ym, delta) {
+  const [y0, m0] = String(ym || "").slice(0, 7).split("-").map(Number);
+  if (!Number.isInteger(y0) || !Number.isInteger(m0)) return String(ym || "");
+  const totalMeses = (y0 * 12) + (m0 - 1) + Number(delta || 0);
+  const y = Math.floor(totalMeses / 12);
+  const m = (totalMeses % 12) + 1;
+  return `${y}-${String(m).padStart(2, "0")}`;
+}
+
+function diferencaDiasIso(aIso, bIso) {
+  const a = Date.parse(`${String(aIso || "").slice(0, 10)}T00:00:00Z`);
+  const b = Date.parse(`${String(bIso || "").slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return Infinity;
+  return Math.round((b - a) / 86400000);
+}
+
+function buscarParcelasEmAndamentoDaFatura(db, card, bill, prevBill, hojeIso) {
+  if (!bill) return [];
+  if (Number(card?.balance || 0) <= 0.01) return [];
+  const billRefIso = String(bill.close_date || bill.due_date || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(billRefIso)) return [];
+  if (diferencaDiasIso(billRefIso, hojeIso) > 65) return [];
+
+  let rows = [];
+  if (bill.id) {
+    rows = db.prepare(
+      `SELECT id, date, amount, description, merchant,
+              COALESCE(NULLIF(TRIM(category), ''), 'Outros') AS category,
+              installment_number, total_installments, status
+       FROM transactions
+       WHERE account_id = ? AND bill_id = ?
+         AND amount < 0 AND COALESCE(category, '') <> 'Transferências'
+       ORDER BY date(date) DESC, id DESC`
+    ).all(card.id, bill.id);
+  }
+
+  if (rows.length === 0) {
+    const lastClose = String(bill.close_date || bill.due_date).slice(0, 10);
+    let prevClose = prevBill?.close_date ? String(prevBill.close_date).slice(0, 10) : null;
+    if (!prevClose || prevClose >= lastClose) {
+      const [ly, lm, ld] = lastClose.split("-").map(Number);
+      const d35 = new Date(Date.UTC(ly, lm - 1, ld));
+      d35.setUTCDate(d35.getUTCDate() - 35);
+      prevClose = d35.toISOString().slice(0, 10);
+    }
+    rows = db.prepare(
+      `SELECT id, date, amount, description, merchant,
+              COALESCE(NULLIF(TRIM(category), ''), 'Outros') AS category,
+              installment_number, total_installments, status
+       FROM transactions
+       WHERE account_id = ?
+         AND amount < 0 AND COALESCE(category, '') <> 'Transferências'
+         AND UPPER(COALESCE(status, '')) <> 'PENDING'
+         AND date(date) >= date(?) AND date(date) <= date(?)
+       ORDER BY date(date) DESC, id DESC`
+    ).all(card.id, prevClose, lastClose);
+  }
+
+  const dedup = new Map();
+  for (const r of rows) {
+    const parc = extrairParcela(r);
+    if (!parc || parc.numero >= parc.total) continue;
+    const chave = normalizarChaveParcela(r) || String(r.id);
+    const dedupKey = `${chave}|${parc.total}`;
+    const prev = dedup.get(dedupKey);
+    if (!prev || parc.numero > prev.numero) {
+      dedup.set(dedupKey, {
+        row: r,
+        numero: parc.numero,
+        total: parc.total,
+        valor: Number(Math.abs(Number(r.amount) || 0).toFixed(2)),
+        chave,
+      });
+    }
+  }
+
+  return [...dedup.values()];
+}
+
 function calcularCicloAbertoCartao(db, card, hojeIso) {
-  const lastBill = db.prepare(
-    `SELECT close_date, due_date
+  const closedBills = db.prepare(
+    `SELECT id, close_date, due_date
      FROM bills
      WHERE card_id = ? AND (close_date IS NOT NULL OR due_date IS NOT NULL)
        AND date(COALESCE(close_date, due_date)) <= date(?)
      ORDER BY date(COALESCE(close_date, due_date)) DESC
-     LIMIT 1`
-  ).get(card.id, hojeIso);
+     LIMIT 2`
+  ).all(card.id, hojeIso);
+  const lastBill = closedBills[0] || null;
+  const prevBill = closedBills[1] || null;
 
   const lastClose = lastBill?.close_date ? String(lastBill.close_date).slice(0, 10) : null;
   const inicioMes = `${hojeIso.slice(0, 7)}-01`;
@@ -282,14 +414,9 @@ function calcularCicloAbertoCartao(db, card, hojeIso) {
     ).all(card.id, corteFallback);
   }
 
-  const total = Number(rows.reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0).toFixed(2));
-  const projClose = projetarDataFutura(card.close_date || lastBill?.close_date, hojeIso);
-  const projDue = projetarDataFutura(card.due_date || lastBill?.due_date, hojeIso);
-
-  return {
-    total,
-    qtdCompras: rows.length,
-    compras: rows.slice(0, 200).map((r) => ({
+  const comprasNovas = rows.map((r) => {
+    const parc = extrairParcela(r);
+    return {
       id: r.id,
       date: r.date,
       amount: Number((Number(r.amount) || 0).toFixed(2)),
@@ -297,16 +424,242 @@ function calcularCicloAbertoCartao(db, card, hojeIso) {
       description: r.description || "",
       merchant: r.merchant || null,
       category: r.category || "Outros",
-      installment_number: r.installment_number ?? null,
-      total_installments: r.total_installments ?? null,
+      installment_number: parc?.numero ?? (r.installment_number ?? null),
+      total_installments: parc?.total ?? (r.total_installments ?? null),
       status: r.status || null,
-    })),
+      projetada: false,
+      _chave: normalizarChaveParcela(r),
+    };
+  });
+
+  const projClose = projetarDataFutura(card.close_date || lastBill?.close_date, hojeIso);
+  const projDue = projetarDataFutura(card.due_date || lastBill?.due_date, hojeIso);
+
+  const parcelasDaAnterior = buscarParcelasEmAndamentoDaFatura(db, card, lastBill, prevBill, hojeIso);
+  const parcelasProjetadas = [];
+  for (const item of parcelasDaAnterior) {
+    const proxNum = item.numero + 1;
+    const jaExiste = comprasNovas.some((t) =>
+      t._chave && t._chave === item.chave &&
+      (t.installment_number === proxNum || Math.abs(t.valor - item.valor) <= 0.05)
+    );
+    if (jaExiste) continue;
+    parcelasProjetadas.push({
+      id: `proj:${card.id}:${item.row.id}:${proxNum}`,
+      date: projClose?.date || hojeIso,
+      dataCompraOriginal: item.row.date,
+      amount: Number((-item.valor).toFixed(2)),
+      valor: item.valor,
+      description: item.row.description || "",
+      merchant: item.row.merchant || null,
+      category: item.row.category || "Outros",
+      installment_number: proxNum,
+      total_installments: item.total,
+      status: "PROJECTED",
+      projetada: true,
+      _chave: item.chave,
+    });
+  }
+
+  const totalComprasNovas = Number(comprasNovas.reduce((s, r) => s + r.valor, 0).toFixed(2));
+  const totalParcelasProjetadas = Number(parcelasProjetadas.reduce((s, r) => s + r.valor, 0).toFixed(2));
+  const total = Number((totalComprasNovas + totalParcelasProjetadas).toFixed(2));
+
+  const stripKey = ({ _chave, ...rest }) => rest;
+  const comprasNovasLimpas = comprasNovas.map(stripKey);
+  const parcelasProjLimpas = parcelasProjetadas.map(stripKey);
+
+  return {
+    total,
+    qtdCompras: comprasNovas.length + parcelasProjetadas.length,
+    totalComprasNovas,
+    qtdComprasNovas: comprasNovas.length,
+    totalParcelasProjetadas,
+    qtdParcelasProjetadas: parcelasProjetadas.length,
+    comprasNovas: comprasNovasLimpas,
+    parcelasProjetadas: parcelasProjLimpas,
+    compras: [...comprasNovasLimpas, ...parcelasProjLimpas].slice(0, 200),
     cicloDesde: lastClose || inicioMes,
     cicloPorFechamento: Boolean(lastClose),
     close_date: projClose?.date || null,
     close_estimada: Boolean(projClose?.estimada),
     due_date: projDue?.date || null,
     due_estimada: Boolean(projDue?.estimada),
+    lastBill,
+    prevBill,
+  };
+}
+
+function montarResumoParcelamentos(db, accCards, cardNameMap, ciclosPorCard, todasAbertas, filtroCard, hojeIso) {
+  const escopoCards = filtroCard
+    ? (accCards || []).filter((c) => c.id === filtroCard)
+    : (accCards || []);
+  const openBillByCard = new Map();
+  for (const f of todasAbertas || []) {
+    if (f.origem === "fatura" && !openBillByCard.has(f.card_id)) {
+      openBillByCard.set(f.card_id, f);
+    }
+  }
+
+  const ativosMap = new Map();
+  const addAtivo = (card, entry) => {
+    const chave = normalizarChaveParcela({ merchant: entry.merchant, description: entry.description }) || String(entry.id);
+    const dedupKey = `${card.id}|${chave}|${entry.total}|${Math.round(entry.valor * 100)}`;
+    const prev = ativosMap.get(dedupKey);
+    if (prev && entry.numero <= prev.parcelaAtual) return;
+    const restantes = Math.max(0, entry.total - entry.numero + 1);
+    if (restantes <= 0) return;
+    const restantesAposAtual = Math.max(0, restantes - 1);
+    const mesFim = somarMesesIso(entry.mesInicioAtual, restantesAposAtual);
+    ativosMap.set(dedupKey, {
+      id: entry.id,
+      card_id: card.id,
+      cartao: cardNameMap.get(card.id) || card.institution || card.name || "Cartão",
+      titulo: entry.merchant || entry.description || "Compra parcelada",
+      categoria: entry.category || "Outros",
+      valorParcela: Number(entry.valor.toFixed(2)),
+      parcelaAtual: entry.numero,
+      totalParcelas: entry.total,
+      restantes,
+      restantesAposAtual,
+      totalRestante: Number((entry.valor * restantes).toFixed(2)),
+      mesInicioAtual: entry.mesInicioAtual,
+      mesFim,
+      projetadaNoCiclo: Boolean(entry.projetadaNoCiclo),
+    });
+  };
+
+  for (const card of escopoCards) {
+    const ciclo = ciclosPorCard?.get(card.id);
+    const openBill = openBillByCard.get(card.id);
+
+    if (openBill) {
+      const mesBill = String(openBill.due_date || hojeIso).slice(0, 7);
+      const emFatura = buscarParcelasEmAndamentoDaFatura(db, card, openBill, null, hojeIso);
+      for (const item of emFatura) {
+        addAtivo(card, {
+          id: item.row.id,
+          merchant: item.row.merchant,
+          description: item.row.description,
+          category: item.row.category,
+          valor: item.valor,
+          numero: item.numero,
+          total: item.total,
+          mesInicioAtual: mesBill,
+          projetadaNoCiclo: false,
+        });
+      }
+      if (ciclo?.comprasNovas?.length) {
+        const mesSeguinte = somarMesesIso(mesBill, 1);
+        for (const t of ciclo.comprasNovas) {
+          if (!t.installment_number || !t.total_installments || t.installment_number >= t.total_installments) continue;
+          addAtivo(card, {
+            id: t.id,
+            merchant: t.merchant,
+            description: t.description,
+            category: t.category,
+            valor: t.valor,
+            numero: t.installment_number,
+            total: t.total_installments,
+            mesInicioAtual: mesSeguinte,
+            projetadaNoCiclo: false,
+          });
+        }
+      }
+    } else if (ciclo) {
+      const mesCiclo = String(ciclo.due_date || hojeIso).slice(0, 7);
+      for (const p of ciclo.parcelasProjetadas || []) {
+        addAtivo(card, {
+          id: p.id,
+          merchant: p.merchant,
+          description: p.description,
+          category: p.category,
+          valor: p.valor,
+          numero: p.installment_number,
+          total: p.total_installments,
+          mesInicioAtual: mesCiclo,
+          projetadaNoCiclo: true,
+        });
+      }
+      for (const t of ciclo.comprasNovas || []) {
+        if (!t.installment_number || !t.total_installments || t.installment_number >= t.total_installments) continue;
+        addAtivo(card, {
+          id: t.id,
+          merchant: t.merchant,
+          description: t.description,
+          category: t.category,
+          valor: t.valor,
+          numero: t.installment_number,
+          total: t.total_installments,
+          mesInicioAtual: mesCiclo,
+          projetadaNoCiclo: false,
+        });
+      }
+    }
+  }
+
+  const ativos = [...ativosMap.values()].sort(
+    (a, b) => (b.totalRestante - a.totalRestante) || (b.valorParcela - a.valorParcela)
+  );
+
+  const mesesMap = new Map();
+  for (const a of ativos) {
+    for (let k = 0; k < a.restantes; k++) {
+      const mes = somarMesesIso(a.mesInicioAtual, k);
+      let mEntry = mesesMap.get(mes);
+      if (!mEntry) {
+        mEntry = { mes, total: 0, qtdParcelas: 0, porCartaoMap: new Map(), itens: [] };
+        mesesMap.set(mes, mEntry);
+      }
+      mEntry.total += a.valorParcela;
+      mEntry.qtdParcelas += 1;
+      const pc = mEntry.porCartaoMap.get(a.card_id) || { card_id: a.card_id, cartao: a.cartao, total: 0, qtd: 0 };
+      pc.total += a.valorParcela;
+      pc.qtd += 1;
+      mEntry.porCartaoMap.set(a.card_id, pc);
+      mEntry.itens.push({
+        titulo: a.titulo,
+        cartao: a.cartao,
+        parcela: `${a.parcelaAtual + k}/${a.totalParcelas}`,
+        valor: a.valorParcela,
+      });
+    }
+  }
+
+  const projecaoMensal = [...mesesMap.values()]
+    .sort((a, b) => a.mes.localeCompare(b.mes))
+    .slice(0, 12)
+    .map((m) => ({
+      mes: m.mes,
+      total: Number(m.total.toFixed(2)),
+      qtdParcelas: m.qtdParcelas,
+      porCartao: [...m.porCartaoMap.values()]
+        .map((c) => ({ ...c, total: Number(c.total.toFixed(2)) }))
+        .sort((a, b) => b.total - a.total),
+      itens: m.itens.sort((a, b) => b.valor - a.valor),
+    }));
+
+  const mesAtualRef = projecaoMensal[0]?.mes || hojeIso.slice(0, 7);
+  const totalComprometido = Number(ativos.reduce((s, a) => s + a.totalRestante, 0).toFixed(2));
+  const totalParcelaMesAtual = projecaoMensal[0]?.total || 0;
+  const totalFuturoAposAtual = Number(Math.max(0, totalComprometido - totalParcelaMesAtual).toFixed(2));
+  const mesQuitacaoTotal = ativos.length
+    ? ativos.reduce((max, a) => (a.mesFim > max ? a.mesFim : max), ativos[0].mesFim)
+    : null;
+  const maiorMes = projecaoMensal.length
+    ? projecaoMensal.reduce((mx, m) => (m.total > mx.total ? m : mx), projecaoMensal[0])
+    : null;
+
+  return {
+    totalComprometido,
+    totalParcelaMesAtual,
+    totalFuturoAposAtual,
+    mesAtualRef,
+    qtdAtivos: ativos.length,
+    mesQuitacaoTotal,
+    maiorMes: maiorMes ? { mes: maiorMes.mes, total: maiorMes.total, qtdParcelas: maiorMes.qtdParcelas } : null,
+    projecaoMensal,
+    ativos,
   };
 }
 
@@ -341,6 +694,10 @@ function montarFaturasAbertas(db, accCards, nameMap, filtroCard = null, ciclosMa
     total_amount: Number((Number(b.total_amount) || 0).toFixed(2)),
     minimum_payment: b.minimum_payment ?? null,
     qtdCompras: null,
+    totalComprasNovas: null,
+    qtdComprasNovas: null,
+    totalParcelasProjetadas: null,
+    qtdParcelasProjetadas: null,
     status: b.status || "OPEN",
     origem: "fatura",
   }));
@@ -362,6 +719,10 @@ function montarFaturasAbertas(db, accCards, nameMap, filtroCard = null, ciclosMa
       total_amount: ciclo.total,
       minimum_payment: null,
       qtdCompras: ciclo.qtdCompras,
+      totalComprasNovas: ciclo.totalComprasNovas,
+      qtdComprasNovas: ciclo.qtdComprasNovas,
+      totalParcelasProjetadas: ciclo.totalParcelasProjetadas,
+      qtdParcelasProjetadas: ciclo.qtdParcelasProjetadas,
       status: "OPEN",
       origem: "ciclo_atual",
     });
@@ -492,6 +853,10 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       balance: Number(c.balance.toFixed(2)),
       faturaAtual,
       qtdComprasAtual: ciclo?.qtdCompras || 0,
+      totalComprasNovas: ciclo?.totalComprasNovas ?? 0,
+      qtdComprasNovas: ciclo?.qtdComprasNovas ?? 0,
+      totalParcelasProjetadas: openInfo?.origem === "fatura" ? 0 : (ciclo?.totalParcelasProjetadas ?? 0),
+      qtdParcelasProjetadas: openInfo?.origem === "fatura" ? 0 : (ciclo?.qtdParcelasProjetadas ?? 0),
       origemAtual: openInfo?.origem || null,
       due_date: openInfo?.due_date || ciclo?.due_date || null,
       due_estimada: Boolean(openInfo ? openInfo.due_estimada : ciclo?.due_estimada),
@@ -502,6 +867,16 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       minimum_payment: openInfo?.origem === "fatura" ? openInfo.minimum_payment : null,
     };
   });
+
+  const parcelamentos = montarResumoParcelamentos(
+    db,
+    accCards,
+    cardNameMap,
+    ciclosPorCard,
+    todasAbertas,
+    filtroCard,
+    hojeIso
+  );
 
   let cartaoSelecionado = filtroCard ? (cartoes.find((c) => c.id === filtroCard) || null) : null;
 
@@ -698,6 +1073,8 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
       total_amount: ab.total_amount,
       minimum_payment: null,
       qtdCompras: ab.qtdCompras ?? (comprasPorMes.get(abMes)?.porCartao.get(ab.card_id)?.qtd || 0),
+      qtdComprasNovas: ab.qtdComprasNovas ?? null,
+      qtdParcelasProjetadas: ab.qtdParcelasProjetadas ?? 0,
       origem: "ciclo_atual",
       statusLabel: "Fatura atual",
       statusKind: "aberta",
@@ -778,6 +1155,7 @@ function faturasResumo(db, { ano = null, cardId = null } = {}) {
     cartaoSelecionado,
     abertas,
     comprasAbertas,
+    parcelamentos,
     resumo: {
       abertasTotal: Number(abertasTotal.toFixed(2)),
       abertasQtd: abertas.length,

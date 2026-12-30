@@ -1700,13 +1700,47 @@
   html[data-theme="light"] .fat-badge.aberta { color: #0369A1 !important; background: rgba(2, 132, 199, 0.12) !important; border-color: rgba(2, 132, 199, 0.30) !important; }
   html[data-theme="light"] .fat-badge.fechada { color: #059669 !important; background: rgba(5, 150, 105, 0.12) !important; border-color: rgba(5, 150, 105, 0.30) !important; }
   html[data-theme="light"] .fat-badge.pico { color: #B45309 !important; background: rgba(245, 158, 11, 0.14) !important; border-color: rgba(245, 158, 11, 0.32) !important; }
+  .fat-badge.prevista { color: #A78BFA; background: rgba(139, 92, 246, 0.15); border: 1px solid rgba(139, 92, 246, 0.32); }
+  html[data-theme="light"] .fat-badge.prevista { color: #6D28D9 !important; background: rgba(124, 58, 237, 0.11) !important; border-color: rgba(124, 58, 237, 0.28) !important; }
+  .fat-parc-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 16px; }
+  .fat-parc-kpi { padding: 12px 14px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--borda); min-width: 0; }
+  .fat-parc-kpi .k-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--texto2); margin-bottom: 4px; }
+  .fat-parc-kpi .k-val { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: var(--texto); letter-spacing: -0.02em; }
+  .fat-parc-kpi .k-sub { font-size: 11.5px; color: var(--texto2); margin-top: 3px; }
+  .fat-parc-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; align-items: start; }
+  .fat-parc-col-title { font-size: 12.5px; font-weight: 700; color: var(--texto); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .fat-parc-mes-list { display: flex; flex-direction: column; gap: 9px; max-height: 310px; overflow-y: auto; padding-right: 2px; }
+  .fat-parc-mes-item { padding: 10px 12px; border-radius: 11px; background: var(--input-bg); border: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; }
+  .fat-parc-mes-item.atual { border-color: rgba(56, 189, 248, 0.35); }
+  .fat-parc-mes-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .fat-parc-mes-name { font-size: 13px; font-weight: 700; color: var(--texto); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fat-parc-mes-val { font-family: 'JetBrains Mono', monospace; font-size: 13.5px; font-weight: 700; color: var(--texto); white-space: nowrap; }
+  .fat-parc-mes-track { height: 6px; border-radius: 999px; background: var(--pill-wrap-bg); overflow: hidden; }
+  .fat-parc-mes-fill { height: 100%; border-radius: 999px; transition: width .35s ease; }
+  .fat-parc-mes-sub { font-size: 11px; color: var(--texto2); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .fat-parc-ativos-list { display: flex; flex-direction: column; gap: 9px; max-height: 310px; overflow-y: auto; padding-right: 2px; }
+  .fat-parc-ativo { padding: 10px 12px; border-radius: 11px; background: var(--input-bg); border: 1px solid var(--borda); display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .fat-parc-ativo-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; }
+  .fat-parc-ativo-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+  .fat-parc-ativo-info { min-width: 0; flex: 1; }
+  .fat-parc-ativo-title { font-size: 13px; font-weight: 600; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fat-parc-ativo-badges { display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; font-size: 11px; color: var(--texto2); }
+  .fat-parc-card-pill { padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--pill-wrap-bg); border: 1px solid var(--borda); color: var(--texto2); }
+  .fat-parc-ativo-val { text-align: right; flex-shrink: 0; }
+  .fat-parc-ativo-val .v { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--texto); }
+  .fat-parc-ativo-val .v span { font-family: Inter, sans-serif; font-size: 10.5px; font-weight: 500; color: var(--texto2); }
+  .fat-parc-ativo-prog { height: 5px; border-radius: 999px; background: var(--pill-wrap-bg); overflow: hidden; }
+  .fat-parc-ativo-prog > div { height: 100%; border-radius: 999px; background: #8B5CF6; transition: width .35s ease; }
+  .fat-parc-ativo-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--texto2); }
   body.modo-privado .fat-blur { filter: blur(8px); user-select: none; }
   @media (max-width: 1080px) {
     .fat-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .fat-grid { grid-template-columns: 1fr; }
+    .fat-parc-grid { grid-template-columns: 1fr; }
   }
   @media (max-width: 600px) {
     .fat-kpis { grid-template-columns: 1fr; }
+    .fat-parc-kpis { grid-template-columns: 1fr; }
     .fat-chart-box { height: 225px; }
     .fat-toolbar .filtro-mes { flex: 1 1 140px; min-width: 0; }
     .fat-open-strip { grid-template-columns: 1fr; }
@@ -2320,6 +2354,8 @@
       <div class="fat-kpis" id="faturasKpis"></div>
 
       <div id="fatCardAtualBox" style="margin-bottom:16px"></div>
+
+      <div id="fatParcelamentosBox" style="margin-bottom:16px"></div>
 
       <div class="fat-grid">
         <div class="painel" style="margin-bottom:0">
@@ -4026,23 +4062,33 @@ async function carregarFaturas() {
         }
 
         const somaCiclo = comprasAbertas.reduce((s, item) => s + (Number(item.valor) || 0), 0);
+        const qtdNovas = Number(cartaoSel.qtdComprasNovas || 0);
+        const qtdParcProj = Number(cartaoSel.qtdParcelasProjetadas || 0);
         const cicloSub = cartaoSel.cicloDesde
           ? (cartaoSel.cicloPorFechamento ? `Compras após ${fmtData(cartaoSel.cicloDesde)}` : `Compras desde ${fmtData(cartaoSel.cicloDesde)}`)
           : "Compras recentes do ciclo";
+        const quebraCicloHtml = qtdParcProj > 0
+          ? `<div class="fat-sel-meta" style="margin-top:8px">
+               <span class="fat-meta-pill">Compras novas (${qtdNovas}): <strong class="fat-blur">${fmt(cartaoSel.totalComprasNovas || 0)}</strong></span>
+               <span class="fat-meta-pill">Parcelas em andamento (${qtdParcProj}): <strong class="fat-blur">${fmt(cartaoSel.totalParcelasProjetadas || 0)}</strong></span>
+             </div>`
+          : "";
         const comprasHtml = comprasAbertas.length
           ? `<div class="fat-cycle-list">
               ${comprasAbertas.map((item) => {
                 const titulo = item.merchant || item.description || "Compra no cartão";
-                const det = [fmtData(item.date)];
+                const isProj = Boolean(item.projetada);
+                const det = isProj ? [] : [fmtData(item.date)];
                 if (item.total_installments && item.total_installments > 1) {
                   det.push(`Parcela ${item.installment_number || 1}/${item.total_installments}`);
                 }
-                if (String(item.status || "").toUpperCase() === "PENDING") det.push("Pendente");
+                if (isProj) det.push("Vem da fatura anterior");
+                else if (String(item.status || "").toUpperCase() === "PENDING") det.push("Pendente");
                 return `<div class="fat-cycle-item">
                   <div class="fat-cycle-left">
                     <span class="icone-cat" style="width:28px;height:28px;font-size:13px;flex-shrink:0">${iconeCat(item.category)}</span>
                     <div class="fat-cycle-info">
-                      <div class="fat-cycle-title" title="${escHtml(titulo)}">${escHtml(titulo)}</div>
+                      <div class="fat-cycle-title" title="${escHtml(titulo)}">${escHtml(titulo)}${isProj ? ` <span class="fat-badge prevista" style="margin-left:4px;font-size:10px;padding:1px 6px">Prevista</span>` : ""}</div>
                       <div class="fat-cycle-sub">${escHtml(item.category || "Outros")} • ${det.join(" • ")}</div>
                     </div>
                   </div>
@@ -4062,6 +4108,7 @@ async function carregarFaturas() {
                 </div>
                 <div class="fat-sel-val fat-blur">${fatVal > 0 ? fmt(fatVal) : "R$ 0,00"}</div>
                 ${metaPills.length ? `<div class="fat-sel-meta">${metaPills.join("")}</div>` : ""}
+                ${quebraCicloHtml}
               </div>
               <button type="button" class="btn-sec btn-mini" id="btnFatVerTodos">Ver todos os cartões</button>
             </div>
@@ -4086,11 +4133,16 @@ async function carregarFaturas() {
           const fatVal = Number(c.faturaAtual) || 0;
           const badgeCls = fatVal > 0 ? "aberta" : "fechada";
           const badgeTxt = fatVal > 0 ? (c.origemAtual === "fatura" ? "Aberta" : "Atual") : "Zerada";
-          const subEsq = c.due_date
+          const qtdProj = Number(c.qtdParcelasProjetadas || 0);
+          const qtdNov = Number(c.qtdComprasNovas || 0);
+          const baseVenc = c.due_date
             ? `${c.due_estimada ? "Prev. vence" : "Vence"} ${fmtData(c.due_date)}`
             : (fatVal > 0 && c.qtdComprasAtual > 0
                 ? `${c.qtdComprasAtual} compra${c.qtdComprasAtual === 1 ? "" : "s"}`
                 : (fatVal > 0 ? "Ciclo atual" : "Sem compras no ciclo"));
+          const subEsq = qtdProj > 0
+            ? `${baseVenc} • ${qtdNov} nova${qtdNov === 1 ? "" : "s"} + ${qtdProj} parc.`
+            : baseVenc;
           return `<div role="button" tabindex="0" class="fat-open-chip${fatVal > 0 ? " ativa" : ""}" data-card-id="${escHtml(c.id)}" aria-label="Ver fatura de ${escHtml(c.nome || "Cartão")}">
             <div class="fat-open-chip-top">
               <span class="fat-open-chip-name">${escHtml(c.nome || c.instituicao || "Cartão")}</span>
@@ -4107,7 +4159,7 @@ async function carregarFaturas() {
         cardAtualEl.innerHTML = `
           <div class="painel" style="margin-bottom:0">
             <div class="painel-topo"><h2>Faturas em aberto por cartão</h2></div>
-            <div class="desc" style="margin-bottom:0">Clique em um banco para ver a fatura atual, limite utilizado (quando disponível) e compras do ciclo</div>
+            <div class="desc" style="margin-bottom:0">Clique em um banco para ver a fatura atual, parcelas previstas, limite utilizado e compras do ciclo</div>
             <div class="fat-open-strip">${chipsHtml}</div>
           </div>`;
 
@@ -4130,6 +4182,104 @@ async function carregarFaturas() {
         });
       } else {
         cardAtualEl.innerHTML = "";
+      }
+    }
+
+    // Painel completo de Parcelamentos Ativos & Projeção dos Próximos Meses
+    const parcEl = document.getElementById("fatParcelamentosBox");
+    if (parcEl) {
+      const p = data.parcelamentos || {};
+      const ativos = Array.isArray(p.ativos) ? p.ativos : [];
+      const proj = Array.isArray(p.projecaoMensal) ? p.projecaoMensal : [];
+      if (ativos.length > 0) {
+        const maxMesTotal = proj.reduce((mx, m) => Math.max(mx, Number(m.total) || 0), 1);
+        const maiorParc = p.maiorMes;
+        const projHtml = proj.map((m, idx) => {
+          const wPct = Math.max(4, Math.round(((Number(m.total) || 0) / maxMesTotal) * 100));
+          const isAtual = idx === 0 && m.mes === p.mesAtualRef;
+          const isPico = maiorParc && m.mes === maiorParc.mes && proj.length > 1;
+          const barCor = isPico ? "#F59E0B" : (isAtual ? "#38BDF8" : "#8B5CF6");
+          const bancosTxt = (m.porCartao || []).map((b) => `${b.cartao}: ${fmt(b.total)}`).join(" • ");
+          return `<div class="fat-parc-mes-item${isAtual ? " atual" : ""}">
+            <div class="fat-parc-mes-top">
+              <div class="fat-parc-mes-name">${mesCurto(m.mes)}${isAtual ? ` <span class="fat-badge aberta" style="font-size:10px;padding:1px 6px">Atual</span>` : ""}${isPico && !isAtual ? ` <span class="fat-badge pico" style="margin-left:0;font-size:10px;padding:1px 6px">Maior</span>` : ""}</div>
+              <div class="fat-parc-mes-val fat-blur">${fmt(m.total)}</div>
+            </div>
+            <div class="fat-parc-mes-track"><div class="fat-parc-mes-fill" style="width:${wPct}%;background:${barCor}"></div></div>
+            <div class="fat-parc-mes-sub fat-blur">
+              <span>${m.qtdParcelas} parcela${m.qtdParcelas === 1 ? "" : "s"}</span>
+              <span>${escHtml(bancosTxt)}</span>
+            </div>
+          </div>`;
+        }).join("");
+
+        const ativosHtml = ativos.map((a) => {
+          const pctProg = Math.min(100, Math.round(((Number(a.parcelaAtual) || 0) / Math.max(1, Number(a.totalParcelas) || 1)) * 100));
+          return `<div class="fat-parc-ativo">
+            <div class="fat-parc-ativo-top">
+              <div class="fat-parc-ativo-left">
+                <span class="icone-cat" style="width:28px;height:28px;font-size:13px;flex-shrink:0">${iconeCat(a.categoria)}</span>
+                <div class="fat-parc-ativo-info">
+                  <div class="fat-parc-ativo-title" title="${escHtml(a.titulo)}">${escHtml(a.titulo)}</div>
+                  <div class="fat-parc-ativo-badges">
+                    <span class="fat-parc-card-pill">${escHtml(a.cartao)}</span>
+                    <span>Parcela ${a.parcelaAtual}/${a.totalParcelas}</span>
+                    ${a.projetadaNoCiclo ? `<span class="fat-badge prevista" style="font-size:10px;padding:0 6px">Prevista</span>` : ""}
+                  </div>
+                </div>
+              </div>
+              <div class="fat-parc-ativo-val fat-blur">
+                <div class="v">${fmt(a.valorParcela)} <span>/mês</span></div>
+              </div>
+            </div>
+            <div class="fat-parc-ativo-prog"><div style="width:${pctProg}%"></div></div>
+            <div class="fat-parc-ativo-meta fat-blur">
+              <span>Restam ${a.restantes}x (${fmt(a.totalRestante)})</span>
+              <span>Termina em ${mesCurto(a.mesFim)}</span>
+            </div>
+          </div>`;
+        }).join("");
+
+        parcEl.innerHTML = `
+          <div class="painel" style="margin-bottom:0">
+            <div class="painel-topo"><h2>Parcelamentos Ativos &amp; Projeção dos Próximos Meses</h2></div>
+            <div class="desc" style="margin-bottom:0">Parcelas em andamento detectadas automaticamente nas faturas (${cartaoSel ? escHtml(cartaoSel.nome || "Cartão") : "todos os cartões"})</div>
+            <div class="fat-parc-kpis">
+              <div class="fat-parc-kpi">
+                <div class="k-label">Comprometido total</div>
+                <div class="k-val fat-blur">${fmt(p.totalComprometido || 0)}</div>
+                <div class="k-sub">${p.qtdAtivos} parcelamento${p.qtdAtivos === 1 ? "" : "s"} ativo${p.qtdAtivos === 1 ? "" : "s"}</div>
+              </div>
+              <div class="fat-parc-kpi">
+                <div class="k-label">Na fatura atual (${mesCurto(p.mesAtualRef)})</div>
+                <div class="k-val fat-blur">${fmt(p.totalParcelaMesAtual || 0)}</div>
+                <div class="k-sub fat-blur">Meses seguintes: ${fmt(p.totalFuturoAposAtual || 0)}</div>
+              </div>
+              <div class="fat-parc-kpi">
+                <div class="k-label">Quitação total prevista</div>
+                <div class="k-val">${p.mesQuitacaoTotal ? mesCurto(p.mesQuitacaoTotal) : "—"}</div>
+                <div class="k-sub fat-blur">${maiorParc ? `Maior mês: ${mesCurto(maiorParc.mes)} (${fmt(maiorParc.total)})` : "Sem parcelas futuras"}</div>
+              </div>
+            </div>
+            <div class="fat-parc-grid">
+              <div>
+                <h3 class="fat-parc-col-title"><span>Projeção por mês</span><span class="sub" style="margin:0;font-weight:500">${proj.length} ${proj.length === 1 ? "mês" : "meses"}</span></h3>
+                <div class="fat-parc-mes-list">${projHtml}</div>
+              </div>
+              <div>
+                <h3 class="fat-parc-col-title"><span>Compras parceladas ativas</span><span class="sub" style="margin:0;font-weight:500">${ativos.length} ${ativos.length === 1 ? "item" : "itens"}</span></h3>
+                <div class="fat-parc-ativos-list">${ativosHtml}</div>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        parcEl.innerHTML = `
+          <div class="painel" style="margin-bottom:0;padding:14px 18px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <strong style="font-size:13.5px;color:var(--texto)">Parcelamentos Ativos</strong>
+              <span class="sub" style="margin:0">Nenhum parcelamento ativo detectado para o filtro selecionado.</span>
+            </div>
+          </div>`;
       }
     }
 
@@ -4205,7 +4355,9 @@ async function carregarFaturas() {
                   ? `${mesNome(h.mes)} <div class="sub" style="font-size:11px">${h.due_estimada ? "Prev. vence" : "Vence"} ${fmtData(h.due_date)}</div>`
                   : mesNome(h.mes);
                 const subCard = h.origem === "ciclo_atual"
-                  ? `${h.qtdCompras} compra${h.qtdCompras === 1 ? "" : "s"} no ciclo atual`
+                  ? (h.qtdParcelasProjetadas > 0
+                      ? `${h.qtdComprasNovas} nova${h.qtdComprasNovas === 1 ? "" : "s"} + ${h.qtdParcelasProjetadas} parcela${h.qtdParcelasProjetadas === 1 ? "" : "s"} em andamento`
+                      : `${h.qtdCompras} compra${h.qtdCompras === 1 ? "" : "s"} no ciclo atual`)
                   : (h.origem === "compras"
                       ? `${h.qtdCompras} compra${h.qtdCompras === 1 ? "" : "s"} no cartão`
                       : (h.minimum_payment !== null ? `Mínimo: ${fmt(h.minimum_payment)}` : ""));
@@ -4228,6 +4380,8 @@ async function carregarFaturas() {
   } catch (err) {
     kpisEl.innerHTML = blocoErro("Não foi possível carregar as faturas.");
     if (cardAtualEl) cardAtualEl.innerHTML = "";
+    const parcErrEl = document.getElementById("fatParcelamentosBox");
+    if (parcErrEl) parcErrEl.innerHTML = "";
     catEl.innerHTML = "";
     histEl.innerHTML = "";
   }
